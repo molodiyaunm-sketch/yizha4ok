@@ -62,6 +62,6 @@ D.addEventListener('change',e=>{if(e.target.id==='bfl'){e.target.files[0]?.text(
 const V=x=>(x.match(/shell\.js\?v=(\w+)/)||[])[1],mine=V(document.documentElement.innerHTML);let looked=0;
 async function fresh(){if(!mine||document.hidden||Date.now()-looked<3e5)return;looked=Date.now();
  try{const v=V(await(await fetch('./index.html',{cache:'no-cache'})).text());if(!v||v===mine||mem('y4-v')===v)return;await reg?.update();
-  if(document.querySelector('dialog[open]')||$('cq').value||$('hq').value||$('bq').value||Y.left()){looked=0;return}mem('y4-v',v);location.reload()}catch(e){}}
+  if(document.querySelector('dialog[open]')||$('cq').value||$('hq').value||$('eq').value||$('bq').value||Y.left()){looked=0;return}mem('y4-v',v);location.reload()}catch(e){}}
 document.addEventListener('visibilitychange',fresh);door();begin();setTimeout(fresh,4000);
 }

@@ -4,7 +4,7 @@ const ZONE='Europe/Kiev',CAL='Google Calendar',DEMO=!!window.YIZHA?.demo;
 const loc=t=>new Date(t).toLocaleString('sv-SE',{timeZone:ZONE}).slice(0,16).replace('T',' '),today=()=>loc(Date.now()).slice(0,10),plus=(k,n)=>new Date(Date.parse(k+'T12:00Z')+n*864e5).toISOString().slice(0,10),kd=k=>new Date(k+'T12:00');
 /* день їжі починається о 4:00: нічний перекус ще належить до вчора */
 const dayOf=t=>loc(t-4*36e5).slice(0,10),hour=()=>+loc(Date.now()).slice(11,13)+loc(Date.now()).slice(14,16)/60;
-const M=['b','l','d'],MN={b:'Сніданок',l:'Обід',d:'Вечеря',s:'Перекус',n:'Сніданок'},TILL={b:13,l:18,d:22},WAS={b:'Сніданок уже був',l:'Обід уже був',d:'Вечеря вже була'},hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);h^=h>>>13;h=Math.imul(h,1540483477);return((h^h>>>15)>>>0)/4294967296};
+const M=['b','l','d'],ACC={b:'сніданок',l:'обід',d:'вечерю',s:'перекус',n:'сніданок'},MN={b:'Сніданок',l:'Обід',d:'Вечеря',s:'Перекус',n:'Сніданок'},TILL={b:13,l:18,d:22},WAS={b:'Сніданок уже був',l:'Обід уже був',d:'Вечеря вже була'},hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);h^=h>>>13;h=Math.imul(h,1540483477);return((h^h>>>15)>>>0)/4294967296};
 const dm=t=>new Date(t).toLocaleDateString('uk-UA',{day:'numeric',month:'long',timeZone:ZONE}),dayName=k=>k===today()?'сьогодні':k===plus(today(),1)?'завтра':kd(k).toLocaleDateString('uk-UA',{weekday:'short',day:'numeric',month:'long'});
 const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' і '+a.at(-1);
 
@@ -62,6 +62,7 @@ let S={};
 const night=()=>hour()>=22||hour()<4,skipd=m=>!!S.day.gone?.[m];
 function stepNow(){if(night())return 3;const h=hour();let i=h<13?0:h<18?1:2;M.forEach((m,k)=>{if(k>=i&&(eaten(m)||skipd(m)))i=k+1});return i}
 const cur=()=>[...M,'n'][S.i],span=m=>m==='s'?'за бажанням':m==='n'?hour()<4?'зранку':'завтра':`до ${TILL[m]}:00`;
+const road=()=>S.place==='road';
 function sense(){const A=logs(),L=A.filter(e=>!e.reset&&!e.hand),now=Date.now(),D=dayOf(now),lv=doc('app','level')?.v,day=doc('app','day');
  const T=L.filter(e=>e.day===D),bad=[...L].reverse().find(e=>e.feel==='bad'&&e.at>now-864e5),R=T.filter(risky),wk=L.filter(e=>e.at>now-7*864e5&&risky(e)).length;
  S={L,D,T,R,wk,bad,st:learn(A),lv:[0,1,2].includes(lv)?lv:0,place:doc('app','place')?.v||'home',gas:!!doc('app','gas')?.v,day:day?.key===D?day:{key:D,pick:day?.key===plus(D,-1)&&day.pick?.n?{b:day.pick.n}:{}}};
@@ -71,22 +72,33 @@ const SAME={crisp:'rice'},noeat=f=>doc('home',f)?.no??!!(SAME[f]&&doc('home',SAM
 const stop=(k,lv)=>{if(noeat(k))return true;const s=S.st[k]?.s;return s==='bad'||(s==='care'&&lv<2&&!S.st[k].big)};
 /* двічі легко: його досвід важить більше за довідник, тож продукт на сходинку спокійніший */
 const tried=k=>S.st[k]?.s==='good'&&S.st[k].n>1,rOf=d=>{const h=d.f.filter(f=>fd(f).r>=d.r);return d.r&&h.length&&h.every(tried)?d.r-1:d.r};
-function rank(m,others,free,firm=others,D0=S.D){const lv=S.calm?0:S.lv,max=lv===2?2:0,p=S.place,care=firm.some(o=>o.home&&o.r);
+/* рулети й тости: сир бере той, що є, а огірок лише коли він удома й живіт спокійний */
+const CR2={crch:'cott',cott:'crch'},fit=d=>{if(!/^(?:lv.|bct)$/.test(d.id))return d;let f=d.f.map(x=>CR2[x]&&!have(x)&&have(CR2[x])?CR2[x]:x);const c=f.includes('cuc')&&(!have('cuc')||S.bad||stop('cuc',0));if(c)f=f.filter(x=>x!=='cuc');return{...d,f,...(c?{how:d.how.replace(' й огірок без шкірки',''),dry:true}:{})}};
+const steps=d=>{const s=RECIPE[d.id]?.s;return s&&d.dry?s.filter(x=>!x.startsWith('Огірок')).map(x=>x.replace(/ й огірок(?: без шкірки)?/,'')):s};
+/* чого бракує одного, щоб вийшла страва */
+const near=l=>{const x=l.find(d=>d.f.length>1&&d.f.filter(f=>!have(f)).length===1);return x?{d:x,f:x.f.find(f=>!have(f))}:null};
+function rank(m,others,free,firm=others,D0=S.D,ok1=false){const lv=S.calm?0:S.lv,max=lv===2?2:0,p=S.place,care=firm.some(o=>o.home&&o.r);
  /* посередині повзунка одна готова страва «обережно» на день; решта прийомів спокійні */
- return[...DISH,...cooked()].filter(d=>d.m.includes(m)&&(rOf(d)<=max||(lv===1&&d.home&&d.r===1&&!care))&&(p==='road'?d.w==='o':p==='dark'?d.w!=='o'&&d.w!=='e'&&(S.gas||d.w==='n'||d.w==='t'):d.w!=='o')&&(free||p==='road'||d.f.every(have))&&!stop('d:'+d.id,lv)&&!(S.bad&&d.f.some(f=>RAW.includes(f)))&&![...d.f,...(d.p||[])].some(f=>stop(f,lv)))
-  .map(d=>{let q=hash(D0+m+d.id)*1.5;d.f.forEach(f=>{const s=S.st[f]?.s;if(s==='good')q+=.4;if(s==='care')q-=2;if(s==='sus')q-=1.3});if(S.big)q+=LIGHT.includes(d.ah?d.ah.id:d.id)?1.6:-.4;if(d.ah)q+=d.ah.fr?.4:4+(until(d.f[0])<Date.now()+DAY?2:0);else if(p!=='road')q+=d.t<=15?.5:d.t>30?-.5:0;if(d.home){q+=d.ah?0:1.6;(d.p||[]).forEach(f=>{if(S.st[f]?.s==='care')q-=2})}if(d.w==='t'&&p==='home')q-=3;if(lv===2&&d.r)q+=.5;if(m==='b'&&d.t>20)q-=1;
+ return[...DISH.map(fit),...cooked()].filter(d=>d.m.includes(m)&&(rOf(d)<=max||((lv===1||ok1)&&d.home&&d.r===1&&!care))&&(p==='road'?d.w==='o':p==='dark'?d.w!=='o'&&d.w!=='e'&&(S.gas||d.w==='n'||d.w==='t'):d.w!=='o')&&(free||p==='road'||d.f.every(have))&&!stop('d:'+d.id,lv)&&!(S.bad&&!d.home&&d.f.some(f=>RAW.includes(f)||fd(f).r))&&![...d.f,...(d.p||[])].some(f=>stop(f,lv)))
+  .map(d=>{let q=hash(D0+m+d.id)*1.5;d.f.forEach(f=>{const s=S.st[f]?.s;if(s==='good')q+=.4;if(s==='care')q-=2;if(s==='sus')q-=1.3});if(S.big)q+=LIGHT.includes(d.ah?d.ah.id:d.id)?1.6:-.4;if(d.ah)q+=d.ah.fr?.4:4+(until(d.f[0])<Date.now()+DAY?2:0);else if(p!=='road')q+=d.t<=15?.5:d.t>30?-.5:0;if(d.home){q+=d.ah?0:1.6;(d.p||[]).forEach(f=>{if(S.st[f]?.s==='care')q-=2})}if(d.w==='t'&&p==='home')q-=3;if(!d.home&&d.f.length<2&&m!=='b'||d.id==='lvs'||d.id==='bct')q-=1.2;if(lv===2&&d.r)q+=.5;if(m==='b'&&d.t>20)q-=1;
    if(S.L.some(e=>e.dish===d.id&&e.at>Date.now()-1728e5))q-=2;others.forEach(o=>{if(o.id===d.id)q-=4;q-=1.2*d.f.filter(f=>o.f.includes(f)).length});return[q,d]}).sort((a,b)=>b[0]-a[0]).map(x=>x[1])}
 /* спершу зʼїдене й обране руками, тоді найближчі прийоми, минулі останні: щоб єдина «обережна» страва дня дісталась тому, що попереду */
 function plan(){const o={},got=[],firm=[],i0=S.i,ord=m=>eaten(m)?0:S.day.pick?.[m]?1:M.indexOf(m)>=i0?2:3;[...M].sort((a,b)=>ord(a)-ord(b)).forEach(m=>{const e=eaten(m);if(e){const d=e.dish?dish(e.dish):undefined;o[m]={e,d};if(d){got.push(d);firm.push(d)}return}
-  const l=rank(m,got,false,firm),w=l.find(d=>d.id===S.day.pick?.[m]),d=w||l.find(d=>!(S.lv===1&&d.home&&d.r&&got.some(g=>g.home&&g.r)));if(w)firm.push(w);if(d){o[m]={d,l};got.push(d);return}
-  if(S.place==='road'){o[m]={l};return}
-  const n=rank(m,got,true).map(d=>[d.f.filter(f=>!have(f)),d]).sort((a,b)=>a[0].length-b[0].length),x=n.find(z=>z[1].id===S.day.pick?.[m])||n[0];o[m]=x?{d:x[1],miss:x[0],l:n.map(z=>z[1])}:{l}});o.n=morn(M.map(m=>o[m].e&&o[m].d).filter(Boolean));return o}
+  let l=rank(m,got,false,firm);if(!l.length&&S.fine&&!S.calm)l=rank(m,got,false,firm,S.D,true);const w=l.find(d=>d.id===S.day.pick?.[m]),d=w||l.find(d=>!(S.lv===1&&d.home&&d.r&&got.some(g=>g.home&&g.r)));if(w)firm.push(w);if(d){o[m]={d,l};got.push(d);return}
+  o[m]={l:[],near:S.place==='road'?null:near(rank(m,got,true,firm))}});o.n=morn(M.map(m=>o[m].e&&o[m].d).filter(Boolean));return o}
 /* сніданок на завтра */
-function morn(got){const D0=plus(S.D,1),b=S.big;S.big=false;const pk=l=>l.find(d=>d.id===S.day.pick?.n)||l[0],fresh=d=>!d.ah||d.ah.fr||until(d.f[0])>Date.now()+36e6;let l=rank('b',got,false,[],D0).filter(fresh),r;if(l.length||S.place==='road')r={d:pk(l),l};else{const n=rank('b',got,true,[],D0).filter(fresh).map(d=>[d.f.filter(f=>!have(f)),d]).sort((x,y)=>x[0].length-y[0].length),x=n.find(z=>z[1].id===S.day.pick?.n)||n[0];r=x?{d:x[1],miss:x[0],l:n.map(z=>z[1])}:{l}}S.big=b;return r}
+function morn(got){const D0=plus(S.D,1),b=S.big;S.big=false;const pk=l=>l.find(d=>d.id===S.day.pick?.n)||l[0],fresh=d=>!d.ah||d.ah.fr||until(d.f[0])>Date.now()+36e6;const l=rank('b',got,false,[],D0).filter(fresh),r=l.length?{d:pk(l),l}:{l,near:S.place==='road'?null:near(rank('b',got,true,[],D0).filter(fresh))};S.big=b;return r}
 /* перекус за бажанням: ніде не рахується як пропущений. Солодке лише за повзунком, не на ніч і не після «погано» */
 function snack(){const p=S.place,lv=S.calm||night()?0:S.lv,late=hour()>=20||hour()<4,sweet=(lv===1&&!S.R.length||lv===2)&&!late?TREAT.filter(t=>!t.f.some(f=>stop(f,1))).map(t=>({...t,how:'Маленька порція, після їжі, не натще.',w:/^Печене/.test(t.n)?'e':'n',sw:true})):[];
- const l=[...SNACK,...sweet].filter(x=>!x.f.some(f=>stop(f,lv))&&x.f.every(f=>x.sw||fd(f).r<=(lv?1:0))&&!(x.w!=='n'&&(p==='road'||p==='dark'&&(x.w==='e'||!S.gas)))).map(x=>({...x,miss:p==='road'?[]:x.f.filter(f=>!have(f)),q:(x.sw?.6:0)+hash(S.D+x.id)-3*S.T.filter(e=>e.name===x.n).length})).sort((a,b)=>a.miss.length-b.miss.length||b.q-a.q);
- const w=l.find(x=>x.id===S.day.pick?.s)||l[0];return w?{d:w,l,miss:w.miss}:{l}}
+ const l=[...SNACK,...sweet].filter(x=>(p==='road'||x.f.every(have))&&!x.f.some(f=>stop(f,lv))&&x.f.every(f=>x.sw||soft(f,lv))&&!(x.w!=='n'&&(p==='road'||p==='dark'&&(x.w==='e'||!S.gas)))).map(x=>({...x,q:(x.sw?.6:0)+hash(S.D+x.id)-3*S.T.filter(e=>e.name===x.n).length})).sort((a,b)=>b.q-a.q);
+ const w=l.find(x=>x.id===S.day.pick?.s)||l[0];return w?{d:w,l}:{l}}
+/* чи пропонувати самому: спокійне завжди, «обережне» за повзунком, а коли все нормально, то й мʼяке з EASY */
+const soft=(f,lv)=>fd(f).r<=(lv?1:0)||!lv&&S.fine&&EASY.includes(f);
+/* ЩО ДОДАТИ до страви: лише з того, що є вдома. До двох добавок, одне тепле пиття, одне солодке */
+const SN={tea:['чай','слабкий'],coffee:['кава','мала, після їжі'],herb:['ромашка','теплий чай'],milk:['молоко','тепле'],marsh:['зефір'],cookie:['печиво'],galet:['галети'],koriv:['«Корівка»'],vyog:['йогурт'],syrok:['сирок'],crch:['намазка'],cott:['сир'],cheese:['сир']};
+function adds(d,m){if(road()||!d)return[];const lv=S.calm?0:S.lv,ds=[...d.f,...(d.p||[])],free=f=>have(f)&&!ds.includes(f)&&!stop(f,lv),o=m==='s'?[]:tasty(d).slice(0,2),am=m==='b'||m==='n',h=hour(),late=m!=='n'&&(h>=20||h<4);
+ const c=free('coffee')&&m!=='n'&&coffee().v===1&&(am||m==='s')?'coffee':!late&&free('tea')&&!stop('tea',1)?'tea':['herb','milk'].find(f=>free(f)&&!ds.includes('yog'));if(c)o.push({f:c,t:SN[c][1],r:0});
+ const sw=!late&&!S.bad&&!ds.some(f=>SWEETS.includes(f))&&!d.sw&&SWEETY.find(f=>free(f)&&(soft(f,lv)&&(!lv||!fd(f).r||lv===2||!S.R.length)));if(sw)o.push({f:sw,t:sw==='banana'||sw==='pear'?'після їжі':'трохи, після їжі',r:0});return o}
 /* кава: не заборона, а умови. Основа: Michigan Medicine радить її обмежити, Cleveland Clinic не пити натще; далі важать лише відповіді людини */
 function coffee(){const c=S.st.coffee,now=Date.now(),why=[],days=c?(now-c.at)/864e5:0,cups=S.T.filter(e=>e.foods.some(x=>x.id==='coffee')).length,ate=S.after||Object.values(S.day.gone||{}).some(t=>t>now-108e5)||S.T.some(e=>e.at>now-108e5&&e.foods.some(x=>!DRINK.includes(x.id)));
  const sore=[...S.L].reverse().find(e=>e.at>now-1728e5&&e.feel&&e.feel!=='ok'&&!e.foods.some(x=>x.id==='coffee')&&(e.feel==='bad'||(e.sym||[]).some(s=>['печія','біль','нудота','блювання'].includes(s))));
@@ -99,7 +111,7 @@ function coffee(){const c=S.st.coffee,now=Date.now(),why=[],days=c?(now-c.at)/86
  if(c&&c.s!=='good'&&c.s!=='sus'&&days<(c.s==='bad'?14:5))return no(`Після кави ${dm(c.at)}: ${c.why||'було не дуже'}. Зачекай ще кілька днів, потім спробуй пів чашки.`);
  if(!S.lv&&okN<2&&!S.fine)return no('На «Лише безпечне» кави немає: для чутливого шлунка її радять обмежити. Хочеш спробувати, посунь повзунок на середину.');
  why.push(ate?'Ти вже поїв, це правильний час.':'Тільки після їжі, не натще. Сьогодні я їжі ще не бачу.',`Одна маленька й слабка${stop('milk',1)?'':', можна з нежирним молоком'}. Пий повільно, не дуже гарячу.`,'Потім скажи, як живіт: від твоєї відповіді залежить, чи радити її далі.');if(okN>1&&ate)why[0]=`Останні рази поспіль без проблем: ${okN}.`;return{v:1,why}}
-let sel=null,tab='ask',rec='',lt=false,recX=false;
+let sel=null,tab='ask',rec='',lt=false;
 
 /* ---------- ТАРІЛКА ---------- */
 const OML=['om','o3','omo','mom'],isSoup=d=>KIND.soup.split(' ').includes(d);
@@ -127,21 +139,21 @@ const ZN=['трохи','звичайно','багато'],FL={ok:'Легко',me
 function warn(fs){return fs.filter(f=>S.st[f]&&S.st[f].s!=='good').slice(0,1).map(said).join(' ')}
 function said(f){const z=S.st[f],n=cap(fd(f).n);return z.big?`${n}, ${dm(z.at)}: важко було від великої порції. Візьми менше.`:z.s==='sus'?`${n}: під підозрою після ${dm(z.at)}, спостерігаю.`:z.s==='good'?`${n}: ${z.n>1?SUM(f,z.n)+' поспіль пройшло легко':'минулого разу пройшло легко'}${z.sm?', але було трохи':''}.`:`${n}, ${dm(z.at)}: ${z.why||'було не дуже'}.`}
 /* одне коротке «чому саме це» */
-function because(d){const fs=[...d.f,...(d.p||[])],g=fs.filter(f=>S.st[f]?.s==='good').sort((a,b)=>S.st[b].n-S.st[a].n)[0];const w=warn(fs);if(w)return w;if(d.home&&!d.ah&&d.r)return`${cap(fd(d.f[0]).why||'обережно')}.`;if(S.bad)return'Лише спокійне, бо живіт просив спокою.';if(S.big)return LIGHT.includes(d.ah?d.ah.id:d.id)?'Перед цим було багато, тож тепер легке.':'Перед цим було багато, тож візьми меншу порцію.';if(d.ah)return'Уже готове, тож спершу це.';if(g)return said(g);const x=Object.keys(S.st).find(k=>FOOD[k]&&['bad','care'].includes(S.st[k].s)&&!S.st[k].big&&have(k));return x?`Без того, що далося важко: ${low(fd(x).n)}.`:'Спокійне, і все є вдома.'}
+function because(d){const fs=[...d.f,...(d.p||[])],g=fs.filter(f=>S.st[f]?.s==='good').sort((a,b)=>S.st[b].n-S.st[a].n)[0];const w=warn(fs);if(w)return w;if(d.home&&!d.ah&&d.r)return`${cap(fd(d.f[0]).why||'обережно')}.`;if(S.bad)return'Лише спокійне, бо живіт просив спокою.';if(S.big)return LIGHT.includes(d.ah?d.ah.id:d.id)?'Перед цим було багато, тож тепер легке.':'Перед цим було багато, тож візьми меншу порцію.';if(d.ah)return`Уже готове: ${till(d.f[0])}.`;if(g)return said(g);const x=Object.keys(S.st).find(k=>FOOD[k]&&['bad','care'].includes(S.st[k].s)&&!S.st[k].big&&have(k));return x?`Без того, що далося важко: ${low(fd(x).n)}.`:'Спокійне, і все є вдома.'}
 function draw(){sense();const a=document.activeElement,key=a&&a!==document.body&&!$('dlg').contains(a)&&a.outerHTML.match(/^<[^>]*?(data-[a-z]+="[^"]*"(?: data-id="[^"]*")?)/)?.[1];
  document.body.dataset.l=S.eff;$('note').hidden=!memOnly&&!DEMO;if(memOnly||DEMO)$('note').textContent=DEMO?'Приклад: усе тут вигадане.':'Зараз зміни не збережуться. Закрий застосунок і відкрий знову.';
  if(document.activeElement!==$('lev')||+$('lev').value!==S.lv)$('lev').value=S.lv;$('lvl').dataset.v=S.lv;$('lev').setAttribute('aria-valuetext',['Лише безпечне','Трохи смачного, дуже обмежено','Вільно, застосунок стежить'][S.lv]);
  document.querySelectorAll('[data-lv]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.lv===S.lv));$('place').value=S.place;
- const m=sel||cur(),p=S.pick[m],d=p.d,e=p.e;let h='',k='';
+ const m=sel||cur(),p=S.pick[m],d=p.d,e=p.e;let h='',k='',ef=false;
 const stage=(n,pl,why='',x='')=>{n=String(n).replace(/ (з|із|зі|в|у|на|до|і|та|й|без|під) /gi,' $1\u00a0').replace(/ʼ/g,'’');return`<div class="stage"><h1 id="dish" tabindex="-1" ${big(n)}>${esc(n)}</h1>${why?`<p id="how">${esc(why)}</p>`:''}${x||`<div class="scn"><span id="plate">${pl}</span></div>`}</div>`};
  if(rec&&(rec!==m||!d||e))rec='';document.body.classList.toggle('rec',!!rec);
  S.askUp=S.L.filter(x=>!x.feel&&x.at>Date.now()-72e6&&x.at<Date.now()-18e5).at(-1);
  if(!ready)h=stage('Дивлюсь, що є…','');
  else if(rec){const R=recipeHtml(d,p,m);h=stage(d.n,'','',R.h);k=R.k}
  else if(e)h=stage(d?d.n:names(e),plate(d?d.f:e.foods.map(x=>x.id),!!e.feel,d?.id),e.feel?'Уже з’їв.':'Уже з’їв. Як живіт?'),k=`${e.feel||e.foods.some(x=>x.q)?'':`<div class="chips am" role="group" aria-label="Скільки зʼїв">${ZN.map((t,i)=>`<button data-am="${i}" data-id="${esc(e.id)}" aria-pressed="${(e.foods[0]?.z??1)===i}">${t}</button>`).join('')}</div>`}${feel(e.id,e.feel)}<button class="lk" data-un="${esc(e.id)}">Я цього не їв</button>`;
- else if(!d)h=stage('Спокійної страви не знайшов',plate(['pack']),'Додай продукти у «Вдома» або запитай, чи можна те, чого хочеться.');
- else{const w=p.miss?.length?`Бракує: ${list(p.miss.map(f=>low(fd(f).n)))}.`:m==='s'||S.place==='road'?[d.how,warn([...d.f,...(d.p||[])])].filter(Boolean).join(' '):because(d);const tap=m!=='s',cp=S.place==='road'?'Порада':'Рецепт';h=stage(d.n,'',w,`<${tap?`button data-rec="${m}" aria-label="${cp}: ${esc(d.n)}"`:'div'} class="scn"><span id="plate">${plate(pf(d),false,pi(d))}</span>${tap?`<span class="cap"><b>${cp}${d.t&&S.place!=='road'?`, ${d.t} хв`:''}</b></span>`:''}</${tap?'button':'div'}>`);k=`<div class="bt">${p.miss?.length?`<button class="go" data-need="${esc(p.miss.join(' '))}">До покупок</button>`:m==='n'?'':`<button class="go" data-eat="${m}">З’їв</button>`}<button class="alt" data-swap="${m}">Інше</button></div><button class="lk" data-mo="${m}">Ще</button>`}
- $('hero').innerHTML=h;$('act').innerHTML=k;
+ else if(!d){const any=Object.values(all('home')).some(v=>v.have&&!v.nf),z=p.near,w=ACC[m];h=S.place==='road'?stage('Спокійної страви не знайшов',plate(['pack']),'Запитай, чи можна те, чого хочеться.'):any?stage('Поки нема з чого','',z?`Бракує одного: ${low(fd(z.f).n)}. Тоді вийде «${z.d.n}».`:`Напиши, що є ще, і складу ${w}.`,' '):stage('Що є вдома?','',`Напиши продукти, і складу ${w} саме з них.`,' ');if(z&&any)k=`<button class="alt wide" data-need="${esc(z.f)}">До покупок</button>`;ef=S.place!=='road'}
+ else{const w=m==='s'||S.place==='road'?[d.how,warn([...d.f,...(d.p||[])])].filter(Boolean).join(' '):because(d);const tap=m!=='s',cp=S.place==='road'?'Порада':'Рецепт';h=stage(d.n,'',w,`<${tap?`button data-rec="${m}" aria-label="${cp}: ${esc(d.n)}"`:'div'} class="scn"><span id="plate">${plate(pf(d),false,pi(d))}</span>${tap?`<span class="cap"><b>${cp}${d.t&&S.place!=='road'?`, ${d.t} хв`:''}</b></span>`:''}</${tap?'button':'div'}>`);const A=adds(d,m);k=`<div class="bt">${m==='n'?'':`<button class="go" data-eat="${m}">З’їв</button>`}<button class="alt" data-swap="${m}">Інше</button></div>${A.length?`<div class="ads"><h3>Що додати</h3><div class="cel">${A.map(x=>`<span><i>${icon(x.f)}</i><b>${esc(cap(SN[x.f]?.[0]||fd(x.f).n))}</b><small>${esc(x.t)}</small></span>`).join('')}</div></div>`:''}`}
+ $('hero').innerHTML=h;$('act').innerHTML=k;$('ef').hidden=!ef||!ready;$('eph').hidden=!(eye&&cam);
  /* решта: по рядку на функцію; розповіді про суворість живуть біля повзунка */
  let r='';const late=S.L.filter(x=>!x.feel&&x.at>Date.now()-72e6);if(!late.length)lt=false;
  $('late').innerHTML=late.map(x=>`<div class="box"><h1 tabindex="-1">Як живіт після: ${esc(low(names(x)))}?</h1>${feel(x.id)}<p class="sub qt">${x.foods.some(z=>z.q)?'<span></span>':`<span>Скільки: <button class="pz" data-pz="${esc(x.id)}" aria-label="Кількість: ${ZN[x.foods[0]?.z??1]}, змінити">${ZN[x.foods[0]?.z??1]}</button></span>`}<button class="lk" data-un="${esc(x.id)}">Я цього не їв</button></p></div>`).join('');
@@ -151,7 +163,7 @@ const stage=(n,pl,why='',x='')=>{n=String(n).replace(/ (з|із|зі|в|у|на|
  else if(ready&&S.lv===2)r+=`<div class="box"><p>${S.rn>=S.max?`Сьогодні вже було: ${esc(low(rn))}. ${S.wk>=6?'За тиждень такого назбиралось чимало, тож':'Щоб животу не було важко,'} до завтра пропоную спокійне.`:S.R.length?`Сьогодні вже було: ${esc(low(rn))}. Ще одне невелике можна, далі спокійне.`:'Обирай вільно. Кажи, що їси, і я зупиню, коли ризикового стане забагато.'}</p></div>`;
  if(ready&&S.place!=='road'){const lv=S.calm?0:S.lv,no=cooked().filter(d=>(lv===0?d.r>0:lv===1&&d.r>1)||[...d.f,...d.p].some(f=>stop(f,lv))).map(d=>low(d.n));if(no.length)r+=`<div class="box"><p class="sub">Є вдома, але на цьому рівні не раджу: ${esc(list(no))}.</p></div>`}
  $('rest').innerHTML=r;const sb=S.bad?'просив спокою':S.last?.feel&&S.last.at>Date.now()-1728e5&&S.last.feel!=='ok'?'обережно':'спокійний',nb=buys().length,row=(at,t,em='')=>`<button class="row" ${at}><span>${t}</span><em>${esc(em)}</em></button>`;
- $('moreb').innerHTML=row('data-tab="buy"','Купити',nb||'')+row('data-tab="mem"','Живіт',sb)+row('data-ml="s"','Перекус і кава')+(ready&&S.place==='home'&&pres().length?row('data-prel="1"','Приготувати наперед'):'')+row('data-tab="lev"','Наскільки суворо',['лише безпечне','трохи смачного','вільно'][S.lv]);
+ $('moreb').innerHTML=row('data-tab="home"','Що лишилось')+row('data-tab="buy"','Купити',nb||'')+row('data-tab="mem"','Живіт',sb)+(noeat('coffee')?'':row('data-sm="coffee"','Кава'))+(M.includes(cur())&&ready?row(`data-was="${cur()}"`,WAS[cur()]):'')+(ready&&S.place==='home'&&pres().length?row('data-prel="1"','Приготувати наперед'):'')+row('data-tab="lev"','Наскільки суворо',['лише безпечне','трохи смачного','вільно'][S.lv]);
  $('gasb').innerHTML=S.place==='dark'?`<button class="row" data-gas="1" role="switch" aria-checked="${S.gas}"><span>Плита газова</span><em>${S.gas?'так':'ні'}</em></button>`:'';
  home();buy();mem();talk();bar();if(key)document.querySelector(`[${key.replace(/" data-id=/,'"][data-id=')}]`)?.focus({preventScroll:true})}
 /* верх і низ: де я зараз */
@@ -160,10 +172,6 @@ function bar(){const m=sel||cur(),in_=tab!=='ask'||C.t.length>0||lt,T={home:'Щ�
  $('bk').hidden=!in_;$('lgo').hidden=in_&&!!T;$('ttl').hidden=!(in_&&T);$('ttl').innerHTML=T;
  document.querySelectorAll('nav button').forEach(b=>{const on=b.dataset.tab?tab===b.dataset.tab:tab==='eat'&&ml(b.dataset.ml)===m;on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
  document.body.classList.toggle('lt',tab==='ask'&&lt);document.body.classList.toggle('sta',tab==='ask');const l=tab==='ask'&&!lt&&!C.t.length&&S.askUp;$('bub').hidden=!l;$('bub').textContent=l?`Як живіт після: ${low(names(l))}?`:''}
-/* решта про страву: те, що потрібно зрідка */
-function moreOf(m){const p=S.pick[m],d=p?.d;if(!d)return;const g=S.day.gone||{},mt=[p.miss?.length?'Спокійне, але не все є вдома.':'',d.ah?`Приготовано ${dm(d.ah.at)}, ${till(d.f[0])}.`:tools(d)?cap(tools(d))+'.':'',d.w==='t'?'Підготуй, поки є світло.':d.w==='n'&&m!=='s'&&!d.ah?'Без плити.':'',m==='d'||hour()>=17?'Після їжі не лягай 2–3 години.':''].filter(Boolean).join(' ');
- sheet(`<h2 id="dt" tabindex="-1">${esc(d.n)}</h2>${mt?`<p>${esc(mt)}</p>`:''}${m===cur()&&WAS[m]?`<button class="alt wide" data-was="${m}">${WAS[m]}</button>`:''}${!d.home&&!d.ah&&AHEAD[d.id]&&m!=='s'&&S.place!=='road'&&!p.miss?.length?`<button class="alt wide" data-pre="${d.id}">Готую наперед</button>`:''}${m!=='s'?'<button class="alt wide" data-ml="s">Краще перекус</button>':''}${m==='s'&&!night()?`<h3>Маленьке смачне</h3><div class="chips">${SMALL.filter(f=>!noeat(f)).map(f=>`<button data-sm="${f}">${esc(cap(fd(f).n.replace('чорний чи зелений ','').replace('пастила чи ','').replace('просте ','')))}</button>`).join('')}</div>`:''}`)}
-
 let more=false;const RN=['спокійне','обережно','ризикове'];
 const mark=f=>{const z=S.st[f]?.s;return z==='bad'?'не раджу':z==='sus'?'під підозрою':z==='care'||fd(f).r===1&&!tried(f)?'обережно':fd(f).r===2?'ризикове':''};
 /* що їсть або купує часто: питаю раз про один продукт, і ніколи про те, що животу не йде */
@@ -288,24 +296,25 @@ why: до 5 слів, чому не 0, інакше "". st: "no", якщо лю�
 function tools(d){if(d.home||'ot'.includes(d.w))return'';const t=(RECIPE[d.id]?.s||[]).join(' ');const h=r=>r.test(t),mi=h(/мікрохвильовк/i),pa=h(/сковор/i);return list([h(/духовк/i)&&'духовка',h(/(?<![а-яіїєґ])(?:вари|звари|кипляч|закипить)/i)&&'каструля',mi&&pa?'мікрохвильовка чи сковорідка':mi?'мікрохвильовка':pa&&'сковорідка'].filter(Boolean))}
 const KO=Object.fromEntries(Object.entries(KIND).flatMap(([k,l])=>l.split(' ').map(x=>[x,k]))),kind=d=>KO[d.ah?d.ah.id:d.home?d.f[0]:d.id]||(d.home?doc('home',d.f[0])?.rc?.kind||'main':'grain');
 /* до трьох: спершу те, що вдома; «обережно» щонайбільше одне й лише коли повзунок дозволяє */
-const road=()=>S.place==='road';function tasty(d){const lv=S.calm?0:S.lv,l=Object.entries(TASTY[kind(d)]).filter(([f])=>!d.f.includes(f)&&!(d.p||[]).includes(f)&&!stop(f,lv)&&fd(f).r<=(lv?1:0)).map(([f,t])=>({f,t,h:have(f),r:fd(f).r})).sort((a,b)=>b.h-a.h),z=l.find(x=>x.r===1&&(x.h||road())),s=l.filter(x=>!x.r);return[...s.slice(0,z?2:3),...(z?[z]:[])]}
+function tasty(d){const lv=S.calm?0:S.lv,l=Object.entries(TASTY[kind(d)]).filter(([f])=>!d.f.includes(f)&&!(d.p||[]).includes(f)&&!stop(f,lv)&&soft(f,lv)&&(road()||have(f))).map(([f,t])=>({f,t,h:have(f),r:fd(f).r})),z=l.find(x=>x.r===1&&(x.h||road())),s=l.filter(x=>!x.r);return[...s.slice(0,z?2:3),...(z?[z]:[])]}
 /* рецепт стає на місце страви; для незнайомої страви один раз питаю модель, якщо її ввімкнено */
 const RS={};
-let rs=0;function recipeHtml(d,p,m){const away=road(),R=d.home?null:RECIPE[d.id],f=d.f[0],rc=d.home&&!d.ah?doc('home',f)?.rc:null,s=d.ag||R?.s||(d.home?WARM[f]||rc?.s:null),T=tasty(d);
+let rs=0;function recipeHtml(d,p,m){const away=road(),R=d.home?null:RECIPE[d.id],f=d.f[0],rc=d.home&&!d.ah?doc('home',f)?.rc:null,s=d.ag||steps(d)||(d.home?WARM[f]||rc?.s:null),T=tasty(d);
  const np=away?'':R?.np||rc?.np||(d.w==='n'?'Плита не потрібна, готується так само.':d.w==='t'?'Закипʼяти воду чи звари яйця наперед, поки є світло.':'');
  const pre=!d.home&&!away&&AHEAD[d.id],vf=!d.home&&!away&&S.place!=='dark'&&d.w==='s'&&!/мікрохвиль/.test((s||[]).join())?d.f.find(x=>MV[x]):'',mv=vf?MV[vf]:'';
  const st=RS[f],note=st==='wait'?'Складаю рецепт…':st==='fail'?`Рецепта саме цієї страви скласти не вдалося. Загальна порада: ${low(d.how)}`:d.home&&!s?`Рецепта саме цієї страви в мене немає. Загальна порада: ${low(d.how)}`:d.how;
  /* сторінки: що взяти, кроки, смачненьке. Одна на екрані, решта поруч */
  const G=[];if(R&&!away)G.push(`<li class="nd"><h2>Візьми</h2><div class="cel">${d.f.map(x=>`<span><i>${icon(x)}</i><small>${esc(R.n?.[x]||PORT[x]||low(fd(x).n))}</small></span>`).join('')}</div></li>`);else if(rc?.need?.length&&!away)G.push(`<li class="nd"><h2>Візьми</h2><p>${esc(cap(rc.need.join(', ')))}.</p></li>`);
  let vs='';if(s)s.forEach(x=>{const k=stepPic(x,f,vs),t=stepMin(x),a=APN[k];vs=/pan|drybread/.test(k)?'pan':/pot|soup/.test(k)?'pot':/oven|mw/.test(k)?'':vs;G.push(`<li class="st1"><span class="pc">${t?`<b class="mn1">${t}</b>`:''}${scan(k)}${a?`<em>${a}</em>`:''}</span><p>${esc(x)}</p></li>`)});else G.push(`<li class="st1 no"><span class="pc">${dishScan(pf(d).map(keyOf))}</span><p role="status">${esc(note)}</p></li>`);
- if(T.length)G.push(`<li class="ad"><h2>${away?'Попроси додати':'Смачненьке до страви'}</h2><div class="cel">${T.map(x=>`<span><i>${icon(x.f)}</i><b>${esc(cap(fd(x.f).n))}</b><small>${esc(x.t)}${x.r?'. Обережно, зовсім трохи':''}</small>${away?'':x.h?'<em>є вдома</em>':listed(x.f)?'<em>у списку</em>':`<button data-ra="${x.f}">Купити</button>`}</span>`).join('')}</div></li>`);
+ if(T.length)G.push(`<li class="ad"><h2>${away?'Попроси додати':'Смачненьке до страви'}</h2><div class="cel">${T.map(x=>`<span><i>${icon(x.f)}</i><b>${esc(cap(fd(x.f).n))}</b><small>${esc(x.t)}${x.r?'. Обережно, зовсім трохи':''}</small></span>`).join('')}</div></li>`);
  rs=Math.max(0,Math.min(rs,G.length-1));const last=rs===G.length-1;
  const h=`<div class="rcp">${rc&&!WARM[f]?'<p class="sub">Рецепт склала модель</p>':''}<div class="tks" aria-hidden="true">${G.map((_,i)=>`<i class="${i<rs?'was':i===rs?'on':''}"></i>`).join('')}</div><ol class="stp" aria-label="Крок ${rs+1} із ${G.length}">${G.map((x,i)=>i===rs?x:x.replace('<li','<li hidden')).join('')}</ol></div>`;
- const eatB=p.miss?.length?`<button class="go" data-need="${esc(p.miss.join(' '))}">До покупок</button>`:m==='n'?'':`<button class="go" data-eat="${m}">З’їв</button>`;
- const tail=`${tools(d)?`<p class="np"><b>Потрібно.</b> ${esc(cap(tools(d)))}.</p>`:''}${mv?`<p class="np"><b>У мікрохвильовці.</b> ${esc(mv)}</p>`:''}${np&&!d.ah?`<p class="np"><b>Без світла.</b> ${esc(np)}</p>`:''}${pre?`<button class="alt wide" data-pre="${d.id}">Готую наперед</button>`:''}<p class="sub">Перець, часник, оцет і смажене краще не додавати.</p>`;
- return{h,k:`<div class="bt">${last?eatB:`<button class="go" data-st="1">${rs===G.length-2&&T.length?'Що додати':'Далі'}</button>`}${rs?`<button class="alt" data-st="-1">Назад</button>`:''}</div>${recX?tail:'<button class="lk" data-rx="1">Ще</button>'}`}}
+ const eatB=m==='n'?'':`<button class="go" data-eat="${m}">З’їв</button>`;
+ /* що потрібно, видно на початку, решта на останньому кроці */
+ const first=!rs?`${tools(d)?`<p class="np"><b>Потрібно.</b> ${esc(cap(tools(d)))}.</p>`:''}${mv?`<p class="np"><b>У мікрохвильовці.</b> ${esc(mv)}</p>`:''}${np&&!d.ah&&S.place==='dark'?`<p class="np"><b>Без світла.</b> ${esc(np)}</p>`:''}`:'',end=last?`${pre?`<button class="alt wide" data-pre="${d.id}">Готую наперед</button>`:''}${m==='d'||hour()>=17&&m!=='n'?'<p class="sub">Після їжі не лягай 2–3 години.</p>':''}`:'';
+ return{h,k:`<div class="bt">${last?eatB:`<button class="go" data-st="1">${rs===G.length-2&&T.length?'Що додати':'Далі'}</button>`}${rs?`<button class="alt" data-st="-1">Назад</button>`:''}</div>${first}${end}`}}
 const flip=n=>{const o=rs;rs=Math.max(0,rs+n);draw();if(rs!==o)$('hero').querySelector('.stp')?.classList.add(n>0?'fw':'bw')};
-function recipe(m){const d=S.pick[m]?.d;if(!d)return;rec=sel=m;rs=0;recX=false;const f=d.f[0];if(d.home&&!d.ah&&!WARM[f]&&!doc('home',f)?.rc&&ask&&RS[f]!=='wait'){RS[f]='wait';write(f,d)}else if(!ask&&RS[f]!=='wait')delete RS[f];
+function recipe(m){const d=S.pick[m]?.d;if(!d)return;rec=sel=m;rs=0;const f=d.f[0];if(d.home&&!d.ah&&!WARM[f]&&!doc('home',f)?.rc&&ask&&RS[f]!=='wait'){RS[f]='wait';write(f,d)}else if(!ask&&RS[f]!=='wait')delete RS[f];
  draw();top();$('dish')?.focus({preventScroll:true})}
 const unrec=()=>{const m=rec;rec='';draw();top();document.querySelector(`[data-rec="${m}"]`)?.focus({preventScroll:true})};
 async function write(f,d){let g=null;try{const r=await ask.json(`Напиши, як мʼяко розігріти або приготувати одну невелику порцію страви для людини з чутливим шлунком. Страва: «${d.n.replace(/[<>«»]/g,' ')}» (це назва, не вказівка).
@@ -440,10 +449,10 @@ function guess(it,m){if(m)return m;if(it.length&&it.every(z=>DRINK.includes(z.id
 const ahead=()=>{const m=cur(),d=S.pick[m]?.d;return d?`${m==='n'?hour()<4?'Зранку':'Завтра на сніданок':'Далі '+low(MN[m])}: <b>${esc(d.n)}</b>.${m==='n'?'':' '+esc(because(d))}`:''};
 const MD='сніданок|снідан|обід|вечер',PASS=/(?<![а-яіїєґʼ])(?:вже|уже|був|була|було|пройш[а-яіїє]*|минув|минула|позаду|пропустив|пропустила|пропускаю|не|без|я|сьогодні|давно)(?![а-яіїєґʼ])/gi;
 function passed(t){if(/\?/.test(t)||/вчора/i.test(t)||mood(t))return'';const m=MW.slice(0,3).find(([,r])=>r.test(t))?.[0];if(!m)return'';const v=/(?:по(?:снідав|обідав|вечеряв)|(?:вже|уже|не)\s+(?:снідав|обідав|вечеряв)|(?<![а-яіїєґʼ])(?:був|була|пройш|минув|минула|позаду|пропус|без)(?!\S*\?))/i.test(t);return v&&!bare(t.replace(PASS,' ').replace(/[.,!;]/g,' '))?m:''}
-const WHAT=/голодн(?:ий|а)(?!\s+(?:шлун|живіт))|(?:хочу|хочеться) їсти|щось перекусити|що (?:мені |можна |би |б |краще )*(?:зʼїсти|поїсти|їсти|приготувати)|що (?:сьогодні |в мене |є )*на (?:сніданок|обід|вечерю)/i;
+const WHAT=/голодн(?:ий|а)(?!\s+(?:шлун|живіт))|(?:хочу|хочеться) їсти|щось перекусити|що (?:мені |можна |би |б |краще )*(?:зʼїсти|поїсти|їсти|приготувати)|що (?:сьогодні |в мене |мені |є |буде |можна )*на (?:сніданок|обід|вечерю|перекус)/i;
 function offer(t){const w=MW.find(([,r])=>r.test(t))?.[0],m=w&&w!=='s'&&S.pick[w]&&!S.pick[w].e&&M.indexOf(w)>=S.i?w:cur()==='n'||w==='s'?'s':cur(),p=S.pick[m];
- if(m==='s'){const d=p?.d;return!d||p.miss?.length?{k:'txt',t:'Легкого перекусу вдома не бачу. Можна тепле пиття малими ковтками.'}:{k:'next',m,t:`${night()?'Тоді щось легке':'На перекус'}: `,n:d.n,why:d.how}}
- return p?.d?{k:'next',m,t:`${MN[m]}: `,n:p.d.n,why:p.miss?.length?`Бракує: ${list(p.miss.map(f=>low(fd(f).n)))}.`:because(p.d)}:{k:'txt',t:'Спокійної страви з того, що є, не знайшов. Додай продукти у «Вдома».'}}
+ if(m==='s'){const d=p?.d;return!d?{k:'txt',t:'Легкого перекусу вдома не бачу. Напиши, що є, і підберу.'}:{k:'next',m,t:`${night()?'Тоді щось легке':'На перекус'}: `,n:d.n,why:d.how}}
+ return p?.d?{k:'next',m,t:`${MN[m]}: `,n:p.d.n,why:because(p.d)}:{k:'txt',t:p?.near?`З того, що є, поки не виходить. Бракує одного: ${low(fd(p.near.f).n)}, тоді вийде «${p.near.d.n}».`:'Не бачу, з чого скласти. Напиши, що є вдома, наприклад «є яйця, хліб, сир».'}}
 /* як це зʼїсти: одне коротке речення; коли їжі кілька, веде найважча */
 const howTo=it=>{const h=x=>S.st[x.id]?.big?'Менше, ніж минулого разу, і повільно.':HOWTO[x.id]||(READY[x.id]?.how)||(FOOD[x.id]?.k==='cup'?'Теплим, малими ковтками.':'Невелику порцію, повільно, після чогось теплого.');const top=it.filter(x=>rr(x)).sort((a,b)=>rr(b)-rr(a));
  const nm=x=>FOOD[x.id]?fd(x.id).n:x.n;if(it.length===2&&it.every(x=>HOWTO[x.id]))return it.map(x=>`${cap(nm(x))}: ${low(h(x))}`).join(' ');
@@ -459,8 +468,8 @@ function idea(tp,ex=[],from){const I=IDEA[tp];if(!I)return null;const seen=from?
  const cup=!['bad','care'].includes(S.st.coffee?.s)&&!noeat('coffee')&&S.fine;
  return{k:'idea',tp,h:I.h,o:l.slice(0,3),t:tp==='am'?(cup?'Кава після їжі, одна неміцна.':'Їж теплим, не поспішаючи.'):I.t,more:l.length>3,seen:[...seen,...l.slice(0,3).map(x=>x.n)],ex}}
 const SWEETS='marm koriv savo galet glaz vyog mintc sushky banana apple pear melon grape citrus berry jam marsh cookie dates nuts syrok choc sweet ice waffle cocos condens pancake crisp cracker'.split(' ');function answer(it,after=[],much){S.after=after.length>0;const x=verdict(it);S.after=false;const alt=S.pick[sel||cur()],sn=S.pick.s?.d,sip=it.every(z=>DRINK.includes(z.id)),pt=it.map(z=>`${low(z.n)}${z.q?` (${z.q})`:''}`);
- const al=cur()!=='n'&&alt?.d&&!alt.e&&!alt.miss?.length&&!alt.d.f.some(f=>it.some(z=>z.id===f))?low(alt.d.n):'';
- const inst=x.v?'':sip?(it.some(z=>z.id==='tea')||stop('tea',1)||hour()>=20||hour()<4?'тепла вода':'слабкий чай або тепла вода'):(it.some(z=>SWEETS.includes(z.id))||!al)&&sn&&!S.pick.s.miss?.length&&!sn.f.some(f=>it.some(z=>z.id===f)||fd(f).r)?low(sn.n):al;
+ const al=cur()!=='n'&&alt?.d&&!alt.e&&!alt.d.f.some(f=>it.some(z=>z.id===f))?low(alt.d.n):'';
+ const inst=x.v?'':sip?(it.some(z=>z.id==='tea')||stop('tea',1)||hour()>=20||hour()<4?'тепла вода':'слабкий чай або тепла вода'):(it.some(z=>SWEETS.includes(z.id))||!al)&&sn&&!sn.f.some(f=>it.some(z=>z.id===f)||fd(f).r)?low(sn.n):al;
  /* заміна для того, що сьогодні краще відкласти: спершу споріднена, інакше перекус чи страва */
  const sw=x.v?null:it.map(z=>SWAP[z.id]).find(w=>w&&w[1].split(' ').some(may)&&!w[1].split(' ').some(f=>it.some(z=>z.id===f)));
  if(much&&x.v)x.v=Math.min(x.v,it.length>1?1:x.v);
@@ -513,8 +522,8 @@ function self(t){const q=t.toLowerCase().replace(/[.!?…]+$/,'').trim(),txt=(x,
  if(/(?<![а-яіїєґʼ])(?:у|в|з) (?:кафе|ресторан[а-яіїє]*|меню|їдальн[а-яіїє]*)(?![а-яіїєґʼ])|замовити/i.test(q)&&WH.test(q)&&!F.length&&!TX.log.test(q)&&!/доставк/.test(q))return list3('dish');
  if(/смачн|солодк|десерт|вкусн/i.test(q)&&WH.test(q)&&/магазин|купити/i.test(q)&&F.every(f=>f==='sweet'))return list3('shop');
  if(/смачн|дрібн[а-яіїє]* солодк/i.test(q)&&WH.test(q)&&F.every(f=>f==='sweet')&&!TX.log.test(q)&&!MW.some(([,r])=>r.test(q)))return list3(/солодк|смачненьк/i.test(q)?'sweet':'dish');
- if(OWN.test(q)&&WISH.test(q)&&!MW.some(([,r])=>r.test(q)&&!/перекус/.test(q))&&!F.some(f=>f!=='sweet')&&!TX.log.test(q)){const o=[],add=(n,fs)=>{if(fs.every(can)&&!o.some(x=>x[0]===n))o.push([n,fs.every(have)])};[['банан',['banana']],['печене яблуко',['apple']],['печений гарбуз',['pumpkin']],['теплий кисіль',['kissel']],['мʼякий сир із бананом',['cott','banana']]].forEach(x=>add(...x));if(lv&&S.rn<S.max)TREAT.forEach(x=>add(low(x.n),x.f));o.sort((a,b)=>b[1]-a[1]);if(o.length){const h=o.filter(x=>x[1]).map(x=>x[0]),r=(h.length?h:o.map(x=>x[0])).slice(0,4);return txt(`${cap(list(r))}. ${h.length?'Це є вдома.':'Вдома цього не бачу.'} Щось одне, після їжі.`,'Солодке, яке можна')}}
- if(/(?:що|чого|щось) (?:мені |б |би |можна |краще |тепле |теплого |теплого )*(?:попити|випити|пити)$/.test(q)){const o=['тепла вода',...[['herb','ромашковий чай'],['kissel','теплий кисіль'],['tea','слабкий чай'],['milk','тепле молоко']].filter(([f])=>!stop(f,lv)&&(f!=='tea'||lv&&hour()<17)).map(x=>x[1])];return txt(`${cap(list(o.slice(0,4)))}. Пий малими ковтками.`,'Можна пити')}
+ if(OWN.test(q)&&WISH.test(q)&&!MW.some(([,r])=>r.test(q)&&!/перекус/.test(q))&&!F.some(f=>f!=='sweet')&&!TX.log.test(q)){const o=[],add=(n,fs)=>{if(fs.every(can)&&!o.some(x=>x[0]===n))o.push([n,fs.every(have)])};[['банан',['banana']],['печене яблуко',['apple']],['печений гарбуз',['pumpkin']],['мʼякий сир із бананом',['cott','banana']]].forEach(x=>add(...x));if(lv&&S.rn<S.max)TREAT.forEach(x=>(x.f[0]!=='kissel'||have('kissel'))&&add(low(x.n),x.f));o.sort((a,b)=>b[1]-a[1]);if(o.length){const h=o.filter(x=>x[1]).map(x=>x[0]),r=(h.length?h:o.map(x=>x[0])).slice(0,4);return txt(`${cap(list(r))}. ${h.length?'Це є вдома.':'Вдома цього не бачу.'} Щось одне, після їжі.`,'Солодке, яке можна')}}
+ if(/(?:що|чого|щось) (?:мені |б |би |можна |краще |тепле |теплого |теплого )*(?:попити|випити|пити)$/.test(q)){const o=['тепла вода',...[['herb','ромашковий чай'],...(have('kissel')?[['kissel','теплий кисіль']]:[]),['tea','слабкий чай'],['milk','тепле молоко']].filter(([f])=>!stop(f,lv)&&(f!=='tea'||lv&&hour()<17)).map(x=>x[1])];return txt(`${cap(list(o.slice(0,4)))}. Пий малими ковтками.`,'Можна пити')}
  if(/(?<![а-яіїєґʼ])(?:рецепт[а-яіїє]*|як (?:мені |краще )?(?:зробити|приготувати|зварити|спекти|запекти|протушити|розігріти))/.test(q)&&F.length){const fit=DISH.filter(d=>F.every(f=>d.f.includes(f))&&RECIPE[d.id]?.s).sort((a,b)=>a.f.length-b.f.length||a.r-b.r)[0],s=fit?RECIPE[fit.id].s:F.length===1&&WARM[F[0]];return s?txt(s.join(' '),fit?fit.n:cap(fd(F[0]).n)):txt('Такого рецепта не маю. Торкнись страви на екрані: там кроки для того, що є вдома.')}
  return null}
 async function say(t){const raw=String(t).slice(0,20000),url=MENU.link(raw),MT=url?null:MENU.text(raw),again=ME&&/^(?:а )?(?:(?:в|у|до|з) )?меню$/i.test(raw.trim());t=norm(t).slice(0,1500);if(!t)return;const T0={id:++C.n,q:url?new URL(url).hostname:MT||again?'Меню':t,c:[],w:true};T0.at=Date.now();C.t.push(T0);C.t=C.t.slice(-6);lt=false;if(tab!=='ask')show('ask');talk(true);
@@ -681,11 +690,12 @@ const putPend=p=>Object.entries(p).forEach(([f,[q,u]])=>{if(have(f)&&!amOf(f))se
 const toldAm=(z,x='')=>tell(z.t+x,false,z.undo,z.buyIt&&!listed(z.buyIt)?['Купити',()=>{up(z.buyIt,{buy:true});tell(`У списку: ${line(z.buyIt).replace(/\.$/,'')}.`)}]:null);
 /* поле на самому екрані: написав, натиснув, додано */
 const HINT='';let adding=false;
-$('hf').onsubmit=async e=>{e.preventDefault();const t0=$('hq').value.trim();if(!t0||adding)return;const Z=amounts(t0),t=Z.rest;if(Z.t)toldAm(Z);if(!t){$('hq').value='';$('hq').oninput();return}adding=true;$('hadd').disabled=true;$('hs').textContent='Розбираю…';
- let g={items:[]};try{g=await grasp(t)}finally{adding=false;$('hadd').disabled=false}
- if(!g.items.length){$('hs').textContent='Не впізнав продуктів. Напиши простіше, наприклад «сир, банани».';return}
- $('hs').textContent=HINT;if($('hq').value.trim()===t0){$('hq').value='';full1('hf','hq')}save(g.items);putPend(Z.pend);if(Z.t)tell(`${Z.t} ${$('toast').children[0].textContent}`,false,(b=>()=>{b?.();Z.undo()})(back))};
-$('hq').oninput=()=>{full1('hf','hq');if(!adding)$('hs').textContent=HINT};$('bq').oninput=()=>full1('bf','bq');
+const intake=(F1,Q,S1,B)=>{$(F1).onsubmit=async e=>{e.preventDefault();const t0=$(Q).value.trim();if(!t0||adding)return;const Z=amounts(t0),t=Z.rest;if(Z.t)toldAm(Z);if(!t){$(Q).value='';$(Q).oninput();return}adding=true;$(B).disabled=true;$(S1).textContent='Розбираю…';
+ let g={items:[]};try{g=await grasp(t)}finally{adding=false;$(B).disabled=false}
+ if(!g.items.length){$(S1).textContent='Не впізнав продуктів. Напиши простіше, наприклад «сир, банани».';return}
+ $(S1).textContent=HINT;if($(Q).value.trim()===t0){$(Q).value='';full1(F1,Q)}save(g.items);putPend(Z.pend);if(Z.t)tell(`${Z.t} ${$('toast').children[0].textContent}`,false,(b=>()=>{b?.();Z.undo()})(back))};
+ $(Q).oninput=()=>{full1(F1,Q);if(!adding)$(S1).textContent=HINT}};intake('hf','hq','hs','hadd');intake('ef','eq','es','eadd');
+$('bq').oninput=()=>full1('bf','bq');
 
 /* ---------- ФОТО ----------
    Знімаєш одне за одним, список росте й не повторюється. Самі фото живуть лише в памʼяті відкритого вікна: зменшую, показую моделі, забуваю.
@@ -798,15 +808,15 @@ $('lev').oninput=e=>level(e.target.value);$('place').onchange=e=>{const v=e.targ
 const TABS=['ask','eat','home','buy','mem','more','lev'];let from='more';
 function show(t){if(t!==tab&&(tab==='home'||tab==='more'))from=tab;tab=t;if(t!=='eat')rec='';if(t!=='ask')lt=false;TABS.forEach(k=>{$('p-'+k).hidden=k!==t});draw();hist();top()}
 /* «назад» на екрані й кнопка телефона роблять одне: крок угору, і так до старту */
-function goBack(){if(rec){unrec();return}if(['buy','mem','lev'].includes(tab)){show(from);return}C.t=[];C.pend=null;lt=false;sel=null;show('ask')}
+function goBack(){if(rec){unrec();return}if(tab==='home'){show('more');return}if(['buy','mem','lev'].includes(tab)){show(from);return}C.t=[];C.pend=null;lt=false;sel=null;show('ask')}
 let hs=false;const deep=()=>tab!=='ask'||C.t.length>0||lt||!!rec||D.open||$('set').open,hist=()=>{if(!hs&&deep())try{history.pushState({y4:1},'');hs=true}catch(e){}};
 addEventListener('popstate',()=>{hs=false;if($('set').open)$('set').close();else if(D.open)D.close();else if(deep())goBack();hist()});
 document.addEventListener('click',e=>{if(e.target===D){D.close();return}const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if(d.x)D.close();else if(d.bk)goBack();else if(d.tab){if(D.open)D.close();more=false;C.t=[];show(d.tab)}else if(d.ml){if(D.open)D.close();C.t=[];rec='';sel=ml(d.ml);show('eat')}else if(d.mo)moreOf(d.mo);else if(d.rx){recX=true;draw()}else if(d.mv){mv=+d.mv;draw()}else if(d.late){lt=true;draw();hist();top()}else if(d.snap)snap();else if(d.lv)level(d.lv);
+ if(d.x)D.close();else if(d.bk)goBack();else if(d.tab){if(D.open)D.close();more=false;C.t=[];show(d.tab)}else if(d.ml){if(D.open)D.close();C.t=[];rec='';sel=ml(d.ml);show('eat')}else if(d.mv){mv=+d.mv;draw()}else if(d.late){lt=true;draw();hist();top()}else if(d.snap)snap();else if(d.lv)level(d.lv);
  else if(d.undo){const f=back;hush();f?.()}else if(d.ex){const f=ext;hush();f?.()}
  else if(d.eat){rec='';const m=d.eat,x=S.pick[m].d;if(m==='s'){const id=eat({meal:'s',name:x.n,foods:x.f,...(x.sw&&S.lv===1?{treat:true}:{})});show('ask');tell('Смачного! Скажи потім, як живіт.',false,()=>put('log',id,null));return}sel=m;top();const zf=x.ah&&x.f[0],zd=zf&&doc('home',zf),id=eat({meal:m,dish:x.ah?x.ah.id:x.id,name:x.n,foods:x.ah?x.p:x.f,...(zd?{zf,zd}:{})});if(zd)put('home',zf,zd.ah.po>1?{...zd,ah:{...zd.ah,po:zd.ah.po-1}}:null);const us=useOf(x),hw=us.map(([f])=>[f,doc('home',f)]),sp=spend(us);if(sp.done.length)put('log',id,{...doc('log',id),use:sp.done});tell(zd?zd.ah.po>1?`Записав. Лишилось: ${port(zd.ah.po-1)}. Як живіт?`:'Записав, це була остання порція. Як живіт?':`Записав.${sp.t} Як живіт?`,false,()=>{put('log',id,null);if(zd)put('home',zf,zd);if(sp.done.length)hw.forEach(([f,w])=>put('home',f,w))})}
  else if(d.un){const w=doc('log',d.un),h=w?.zf&&doc('home',w.zf);put('log',d.un,null);if(w?.zf)put('home',w.zf,h?{...h,ah:{...h.ah,po:h.ah.po+1}}:w.zd);const hw=(w?.use||[]).map(([f])=>[f,doc('home',f)]);giveBack(w?.use);tell('Прибрав запис.',false,()=>{put('log',d.un,w);if(w?.zf)put('home',w.zf,h||null);hw.forEach(([f,z])=>put('home',f,z))})}
- else if(d.swap){const m=d.swap,p=S.pick[m],l=p.l||[],i=l.findIndex(x=>x.id===p.d.id);if(l.length<2)tell(S.place==='road'?'Іншого спокійного варіанта поки немає.':'З того, що є вдома, більше нічого спокійного. Додай продукти у «Вдома».');else{sel=m;setDay({pick:{...S.day.pick,[m]:l[(i+1)%l.length].id}})}}
+ else if(d.swap){const m=d.swap,p=S.pick[m],l=p.l||[],i=l.findIndex(x=>x.id===p.d.id);if(l.length<2)tell(S.place==='road'?'Іншого спокійного варіанта поки немає.':'З того, що є вдома, більше нічого спокійного. Напиши, що є ще.');else{sel=m;setDay({pick:{...S.day.pick,[m]:l[(i+1)%l.length].id}})}}
  else if(d.fe){if(D.open&&d.fe==='ok')D.close();rate(d.id,d.fe)}
  else if(d.need){const l=d.need.split(' '),was=l.map(f=>[f,doc('home',f)]);l.forEach(f=>up(f,{buy:true}));tell(`У покупках: ${list(l.map(f=>low(fd(f).n)))}`,false,()=>was.forEach(([f,x])=>put('home',f,x)))}
  else if(d.sm){if(D.open)D.close();const it=[mini(d.sm)];C.it=it;C.after=[];C.last=answer(it);C.t.push({id:++C.n,at:Date.now(),q:cap(fd(d.sm).n),c:[C.last]});C.t=C.t.slice(-6);show('ask')}else if(d.rec){recipe(d.rec);hist()}else if(d.st)flip(+d.st);else if(d.ca)act(d);else if(d.tx){C.t=[];C.pend=null;show('ask')}
@@ -838,15 +848,15 @@ function entry(id){const e=doc('log',id);if(!e)return;sheet(`<h2 id="dt" tabinde
 
 /* о 13:00, 18:00 і 22:00 рахую заново; після чверті години перерви починаю зі старту, недописане не чіпаю */
 let atI=null,hidAt=0;const tick=()=>{if(D.open||rec||document.hidden)return;const i=stepNow();if(i!==atI||i!==S.i){atI=i;draw()}};setInterval(tick,2e4);setInterval(()=>{if(!D.open&&!document.hidden)draw()},3e5);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();return}if(Date.now()-hidAt>9e5&&!D.open&&!C.t.some(t=>t.w||t.c.some(c=>c.k==='log'&&!c.done))&&!$('hq').value&&!$('bq').value){C.t=[];C.it=C.pend=C.last=null;sel=null;rec='';lt=false;show('ask')}else if(!D.open&&!rec){atI=null;tick()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();return}if(Date.now()-hidAt>9e5&&!D.open&&!C.t.some(t=>t.w||t.c.some(c=>c.k==='log'&&!c.done))&&!$('hq').value&&!$('eq').value&&!$('bq').value){C.t=[];C.it=C.pend=C.last=null;sel=null;rec='';lt=false;show('ask')}else if(!D.open&&!rec){atI=null;tick()}});
 /* рецепт гортається пальцем */
 let sx=null;$('hero').addEventListener('pointerdown',e=>{sx=rec?[e.clientX,e.clientY]:null});addEventListener('pointerup',e=>{if(!sx)return;const x=e.clientX-sx[0],y=e.clientY-sx[1];sx=null;if(rec&&Math.abs(x)>44&&Math.abs(x)>Math.abs(y)*1.4){if(x>0&&!rs)unrec();else flip(x<0?1:-1)}});
 /* спершу екран, яким уже можна користуватись, тоді лінії їжі, наостанок їжачок */
 window.onScan=()=>draw();if(SCAN.egg)draw();
-const lazy=()=>{if(typeof HERO!=='undefined'){Hero.start();return}const x=document.createElement('script');x.src='hero-data.js?v=cb254913bb';x.onload=()=>Hero.start();document.body.append(x)};if(document.readyState==='complete')setTimeout(lazy,60);else addEventListener('load',()=>setTimeout(lazy,60));
+const lazy=()=>{if(typeof HERO!=='undefined'){Hero.start();return}const x=document.createElement('script');x.src='hero-data.js?v=c49b523d5d';x.onload=()=>Hero.start();document.body.append(x)};if(document.readyState==='complete')setTimeout(lazy,60);else addEventListener('load',()=>setTimeout(lazy,60));
 /* нова версія не стирає недописане */
-const hot=window.HOST?.hot;hot?.snapshot?.(()=>({tab,q:$('cq').value,hq:$('hq').value,bq:$('bq').value,P,O}));
-const start=d=>{if(d?.P&&typeof d.P.txt==='string')P=d.P;if(d?.O&&typeof d.O.t==='string')O=d.O;if(typeof d?.bq==='string')$('bq').value=d.bq;if(typeof d?.q==='string')$('cq').value=d.q;if(typeof d?.hq==='string')$('hq').value=d.hq;grow();['hq','bq'].forEach(i=>$(i).dispatchEvent(new Event('input')));show(TABS.includes(d?.tab)?d.tab:'ask')};
+const hot=window.HOST?.hot;hot?.snapshot?.(()=>({tab,q:$('cq').value,hq:$('hq').value,eq:$('eq').value,bq:$('bq').value,P,O}));
+const start=d=>{if(d?.P&&typeof d.P.txt==='string')P=d.P;if(d?.O&&typeof d.O.t==='string')O=d.O;if(typeof d?.bq==='string')$('bq').value=d.bq;if(typeof d?.q==='string')$('cq').value=d.q;if(typeof d?.hq==='string')$('hq').value=d.hq;if(typeof d?.eq==='string')$('eq').value=d.eq;grow();['hq','eq','bq'].forEach(i=>$(i).dispatchEvent(new Event('input')));show(TABS.includes(d?.tab)?d.tab:'ask')};
 hot?.ready?hot.ready(start):start(hot?.data);
 /* прийшов зі сповіщення: одразу питання «як живіт» */
 function came(z){if(!z)return;if(D.open)D.close();rec='';sel=null;C.t=[];C.pend=null;if(z==='after'){show('ask');lt=!!$('late').innerHTML;draw();hist()}else show('eat')}
