@@ -753,7 +753,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date
 let sx=null;$('hero').addEventListener('pointerdown',e=>{sx=rec?[e.clientX,e.clientY]:null});addEventListener('pointerup',e=>{if(!sx)return;const x=e.clientX-sx[0],y=e.clientY-sx[1];sx=null;if(rec&&Math.abs(x)>44&&Math.abs(x)>Math.abs(y)*1.4){if(x>0&&!rs)unrec();else flip(x<0?1:-1)}});
 /* спершу екран, яким уже можна користуватись, тоді лінії їжі, наостанок їжачок */
 window.onScan=()=>draw();if(SCAN.egg)draw();
-const lazy=()=>{if(typeof HERO!=='undefined'){Hero.start();return}const x=document.createElement('script');x.src='hero-data.js?v=901946c429';x.onload=()=>Hero.start();document.body.append(x)};if(document.readyState==='complete')setTimeout(lazy,60);else addEventListener('load',()=>setTimeout(lazy,60));
+const lazy=()=>{if(typeof HERO!=='undefined'){Hero.start();return}const x=document.createElement('script');x.src='hero-data.js?v=bab492a5f8';x.onload=()=>Hero.start();document.body.append(x)};if(document.readyState==='complete')setTimeout(lazy,60);else addEventListener('load',()=>setTimeout(lazy,60));
 /* нова версія не стирає недописане */
 const hot=window.HOST?.hot;hot?.snapshot?.(()=>({tab,q:$('cq').value,hq:$('hq').value,bq:$('bq').value,P,O}));
 const start=d=>{if(d?.P&&typeof d.P.txt==='string')P=d.P;if(d?.O&&typeof d.O.t==='string')O=d.O;if(typeof d?.bq==='string')$('bq').value=d.bq;if(typeof d?.q==='string')$('cq').value=d.q;if(typeof d?.hq==='string')$('hq').value=d.hq;grow();['hq','bq'].forEach(i=>$(i).dispatchEvent(new Event('input')));show(TABS.includes(d?.tab)?d.tab:'ask')};
