@@ -69,12 +69,12 @@ function wav(parts,n,rate){const all=new Float32Array(n);let o=0;parts.forEach(p
  w(0,'RIFF');v.setUint32(4,36+len*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,len*2,true);
  for(let i=0;i<len;i++){const a=Math.floor(i*k),b=Math.max(a+1,Math.min(n,Math.floor((i+1)*k)));let s=0;for(let j=a;j<b;j++)s+=all[j];v.setInt16(44+i*2,Math.max(-1,Math.min(1,s/(b-a)))*32767,true)}
  const u=new Uint8Array(v.buffer);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
-let ear;window.HOST={use:async n=>{await ready;return n==='db'?db:n==='mcp'?mcp:n==='sample'?(info?.ai?sample:null):n==='dictation'?(ear===undefined?ear=voice():ear):null}};
+let ear;window.HOST={use:async n=>{await ready;return n==='db'?db:n==='mcp'?mcp:n==='sample'?(info?.ai?sample:null):n==='eye'?(info?.see?sample:null):n==='dictation'?(ear===undefined?ear=voice():ear):null}};
 
 /* ---------- вхід ---------- */
-const about=r=>({vapid:r.vapid,prefs:r.prefs||{},push:!!r.push,ai:r.ai||'',hear:!!r.hear,devices:r.devices||1});
+const about=r=>({vapid:r.vapid,prefs:r.prefs||{},push:!!r.push,ai:r.ai||'',see:r.see||'',hear:!!r.hear,devices:r.devices||1});
 async function boot(){if(busy)await busy;const sent=ops.slice(0,200),p=call('boot',{ops:sent,rev});busy=p.then(()=>{},()=>{}).then(()=>{busy=null});const r=await p,was=info;info=about(r);take(r,sent);on=true;open();if(ops.length)plan(400);
- if(was&&(!!was.ai!==!!info.ai||was.hear!==info.hear))say('y4-able');return info}
+ if(was&&(!!was.ai!==!!info.ai||!!was.see!==!!info.see||was.hear!==info.hear))say('y4-able');return info}
 window.YIZHA={demo:DEMO,phone,call,wav,info:()=>info,has:()=>DEMO||!!token,left:()=>ops.length,flush,
  /* копія на телефоні є: екран одразу, сервер слідом */
  enter:async()=>{if(DEMO){const r=await call('boot');info=about(r);fix(r.state);on=true;open();return info}if(info){on=true;open();share();boot().catch(e=>{if(e.code!=='needs_reauth'){bad++;state();plan(8e3)}});return info}share();return boot()},
