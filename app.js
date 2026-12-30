@@ -96,18 +96,19 @@ function snack(){const p=S.place,lv=S.calm||night()?0:S.lv,late=hour()>=20||hour
 const soft=(f,lv)=>fd(f).r<=(lv?1:0)||!lv&&S.fine&&EASY.includes(f);
 /* ЩО ДОДАТИ до страви: лише з того, що є вдома. До двох добавок, одне тепле пиття, одне солодке */
 const SN={tea:['чай','слабкий'],coffee:['кава','мала, після їжі'],herb:['ромашка','теплий чай'],milk:['молоко','тепле'],marsh:['зефір'],cookie:['печиво'],galet:['галети'],koriv:['«Корівка»'],vyog:['йогурт'],syrok:['сирок'],crch:['намазка'],cott:['сир'],cheese:['сир']};
-function adds(d,m){if(road()||!d)return[];const lv=S.calm?0:S.lv,ds=[...d.f,...(d.p||[])],free=f=>have(f)&&!ds.includes(f)&&!stop(f,lv),o=m==='s'?[]:tasty(d).slice(0,2),am=m==='b'||m==='n',h=hour(),late=m!=='n'&&(h>=20||h<4);
- const c=free('coffee')&&m!=='n'&&coffee().v===1&&(am||m==='s')?'coffee':!late&&free('tea')&&!stop('tea',1)?'tea':['herb','milk'].find(f=>free(f)&&!ds.includes('yog'));if(c)o.push({f:c,t:SN[c][1],r:0});
- const sw=!late&&!S.bad&&!ds.some(f=>SWEETS.includes(f))&&!d.sw&&SWEETY.find(f=>free(f)&&(soft(f,lv)&&(!lv||!fd(f).r||lv===2||!S.R.length)));if(sw)o.push({f:sw,t:sw==='banana'||sw==='pear'?'після їжі':'трохи, після їжі',r:0});return o}
+function adds(d,m){if(road()||!d)return[];const lv=S.calm?0:S.lv,ds=[...d.f,...(d.p||[])],free=f=>have(f)&&!ds.includes(f)&&!stop(f,lv),o=[],fs=m==='s'?[]:tasty(d),am=m==='b'||m==='n',h=am?9:m==='l'?14:m==='d'&&hour()<20?19:hour(),late=h>=20||h<4,ch=fs.find(x=>['cott','crch','mozz','cheese'].includes(x.f));if(ch)o.push(ch);
+ /* час беру того прийому, на який дивишся, а не той, що на годиннику */
+ const c=free('coffee')&&coffee(h).v===1&&(am||m==='s')?'coffee':!late&&free('tea')&&!stop('tea',1)?'tea':['herb','milk'].find(f=>free(f)&&!ds.includes('yog'));if(c)o.push({f:c,t:SN[c][1],r:0});
+ const sw=!late&&!S.bad&&!ds.some(f=>SWEETS.includes(f))&&!d.sw&&SWEETY.find(f=>free(f)&&(soft(f,lv)&&(!lv||!fd(f).r||lv===2||!S.R.length)));if(sw)o.push({f:sw,t:sw==='banana'||sw==='pear'?'після їжі':'трохи, після їжі',r:0});fs.filter(x=>x!==ch).slice(0,ch?1:2).forEach(x=>{if(o.length<4)o.push(x)});return o}
 /* кава: не заборона, а умови. Основа: Michigan Medicine радить її обмежити, Cleveland Clinic не пити натще; далі важать лише відповіді людини */
-function coffee(){const c=S.st.coffee,now=Date.now(),why=[],days=c?(now-c.at)/864e5:0,cups=S.T.filter(e=>e.foods.some(x=>x.id==='coffee')).length,ate=S.after||Object.values(S.day.gone||{}).some(t=>t>now-108e5)||S.T.some(e=>e.at>now-108e5&&e.foods.some(x=>!DRINK.includes(x.id)));
+function coffee(h=hour()){const c=S.st.coffee,now=Date.now(),why=[],days=c?(now-c.at)/864e5:0,cups=S.T.filter(e=>e.foods.some(x=>x.id==='coffee')).length,ate=S.after||Object.values(S.day.gone||{}).some(t=>t>now-108e5)||S.T.some(e=>e.at>now-108e5&&e.foods.some(x=>!DRINK.includes(x.id)));
  const sore=[...S.L].reverse().find(e=>e.at>now-1728e5&&e.feel&&e.feel!=='ok'&&!e.foods.some(x=>x.id==='coffee')&&(e.feel==='bad'||(e.sym||[]).some(s=>['печія','біль','нудота','блювання'].includes(s))));
  let okN=0;[...S.L].reverse().some(e=>e.foods.some(x=>x.id==='coffee')&&e.feel?e.feel!=='ok'||(okN++,false):false);const no=t=>({v:0,why:[t,...why]});
  if(noeat('coffee'))return no('Ти казав, що кави не пʼєш.');
  if(S.bad)return no('Живіт за останню добу просив спокою. Каву краще відкласти на день.');
  if(sore)return no(`${cap(dm(sore.at))} було: ${sore.sym?.join(', ')||'не дуже'}. Дай животу два спокійні дні, тоді спробуй каву.`);
  if(cups)return no('Одна чашка сьогодні вже була. Далі краще слабкий чай або тепла вода.');
- if(hour()>=17||hour()<4)return no('Уже пізно, щоб кава не заважала спати. Лиши її на ранок, після сніданку.');
+ if(h>=17||h<4)return no('Уже пізно, щоб кава не заважала спати. Лиши її на ранок, після сніданку.');
  if(c&&c.s!=='good'&&c.s!=='sus'&&days<(c.s==='bad'?14:5))return no(`Після кави ${dm(c.at)}: ${c.why||'було не дуже'}. Зачекай ще кілька днів, потім спробуй пів чашки.`);
  if(!S.lv&&okN<2&&!S.fine)return no('На «Лише безпечне» кави немає: для чутливого шлунка її радять обмежити. Хочеш спробувати, посунь повзунок на середину.');
  why.push(ate?'Ти вже поїв, це правильний час.':'Тільки після їжі, не натще. Сьогодні я їжі ще не бачу.',`Одна маленька й слабка${stop('milk',1)?'':', можна з нежирним молоком'}. Пий повільно, не дуже гарячу.`,'Потім скажи, як живіт: від твоєї відповіді залежить, чи радити її далі.');if(okN>1&&ate)why[0]=`Останні рази поспіль без проблем: ${okN}.`;return{v:1,why}}
@@ -853,7 +854,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date
 let sx=null;$('hero').addEventListener('pointerdown',e=>{sx=rec?[e.clientX,e.clientY]:null});addEventListener('pointerup',e=>{if(!sx)return;const x=e.clientX-sx[0],y=e.clientY-sx[1];sx=null;if(rec&&Math.abs(x)>44&&Math.abs(x)>Math.abs(y)*1.4){if(x>0&&!rs)unrec();else flip(x<0?1:-1)}});
 /* спершу екран, яким уже можна користуватись, тоді лінії їжі, наостанок їжачок */
 window.onScan=()=>draw();if(SCAN.egg)draw();
-const lazy=()=>{if(typeof HERO!=='undefined'){Hero.start();return}const x=document.createElement('script');x.src='hero-data.js?v=c49b523d5d';x.onload=()=>Hero.start();document.body.append(x)};if(document.readyState==='complete')setTimeout(lazy,60);else addEventListener('load',()=>setTimeout(lazy,60));
+const lazy=()=>{if(typeof HERO!=='undefined'){Hero.start();return}const x=document.createElement('script');x.src='hero-data.js?v=c442dc0520';x.onload=()=>Hero.start();document.body.append(x)};if(document.readyState==='complete')setTimeout(lazy,60);else addEventListener('load',()=>setTimeout(lazy,60));
 /* нова версія не стирає недописане */
 const hot=window.HOST?.hot;hot?.snapshot?.(()=>({tab,q:$('cq').value,hq:$('hq').value,eq:$('eq').value,bq:$('bq').value,P,O}));
 const start=d=>{if(d?.P&&typeof d.P.txt==='string')P=d.P;if(d?.O&&typeof d.O.t==='string')O=d.O;if(typeof d?.bq==='string')$('bq').value=d.bq;if(typeof d?.q==='string')$('cq').value=d.q;if(typeof d?.hq==='string')$('hq').value=d.hq;if(typeof d?.eq==='string')$('eq').value=d.eq;grow();['hq','eq','bq'].forEach(i=>$(i).dispatchEvent(new Event('input')));show(TABS.includes(d?.tab)?d.tab:'ask')};
