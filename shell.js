@@ -9,7 +9,7 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();install=e;paint()}
 
 /* ---------- вхід ---------- */
 const gate=$('gate');let step='load',err='';
-function door(){gate.hidden=step==='in'||step==='load'&&!slow;$('app').inert=step!=='in'||!$('door').hidden;$('door').inert=step!=='in';if(gate.hidden)return;const e=err?`<p class="er" role="alert">${esc(err)}</p>`:'',b=(t,w)=>busy?w:t,off=busy?' disabled':'';
+function door(){gate.hidden=step==='in'||step==='load'&&!slow;$('app').inert=step!=='in';if(gate.hidden)return;const e=err?`<p class="er" role="alert">${esc(err)}</p>`:'',b=(t,w)=>busy?w:t,off=busy?' disabled':'';
  $('gatef').innerHTML=step==='load'?'<h2>Відкриваю…</h2>':step==='net'?`<h2>Немає звʼязку</h2><p>${esc(err)}</p><button class="go wide" data-g="again">Спробувати ще раз</button>`
   :step==='ask'?`<h2>Вхід</h2><p>Надішлю код на твою пошту. Адресу я знаю.</p>${e}<button class="go wide" data-g="send"${off}>${b('Надіслати код','Надсилаю…')}</button>`
   :`<h2>Код із пошти</h2><p>Шість цифр, діє 10 хвилин.</p><form id="gform"><input class="in" id="gc" inputmode="numeric" autocomplete="one-time-code" maxlength="7" aria-label="Код"${off}>${e}<button class="go wide"${off}>${b('Увійти','Входжу…')}</button></form><button class="x" data-g="send"${off}>Надіслати інший код</button>`;$('gc')?.focus()}
@@ -28,12 +28,13 @@ async function subscribe(){const r=reg||await navigator.serviceWorker.ready,key=
  if(s){const k=new Uint8Array(s.options?.applicationServerKey||0);if(k.length!==key.length||k.some((x,i)=>x!==key[i])){await s.unsubscribe();s=null}}
  s=s||await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});await Y.call('push_on',{endpoint:s.endpoint});Y.info().push=true}
 /* дозвіл питаю прямо з дотику: інакше iPhone відмовляє */
+window.Y4_PUSH={need:()=>step==='in'&&!Y.demo&&can&&perm()==='default'&&!Y.phone,on:()=>turnOn().then(()=>{if(!on()){const n=note;openSet();word(n)}})};
 async function turnOn(){if(Y.demo){note='У прикладі сповіщень немає.';paint();return}
  let p;try{p=await Notification.requestPermission()}catch(e){p='denied'}note=p==='granted'?'Вмикаю…':'Телефон не дозволив. Увімкни сповіщення для ЇЖА4ОК у налаштуваннях телефона.';paint();if(p!=='granted')return;
  try{await subscribe();await Y.call('push_test');note='Увімкнено. Зараз прийде пробне.'}catch(e){note=on()?'Увімкнено, але пробне не пішло.':'Не вийшло ввімкнути. Спробуй ще раз.'}hint();paint()}
 function after(){hint();if(!Y.demo&&perm()==='granted')subscribe().then(hint,()=>{})}
 /* один тихий рядок, доки сповіщення не ввімкнено */
-function hint(){const h=$('hint'),need=step==='in'&&!Y.demo&&!mem('y4-hint')&&!on()&&(can||Y.phone),inst=Y.phone&&!home();h.hidden=!need;if(need)h.innerHTML=`<button class="lk" data-sh="${inst?'open':'push'}">${inst?'Додати на початковий екран, щоб я питав, як ти після їжі':'Нагадувати відповісти, як ти після їжі'}</button><button class="hx" data-sh="nohint" aria-label="Не зараз">×</button>`}
+function hint(){const h=$('hint'),need=step==='in'&&!Y.demo&&!mem('y4-hint')&&!on()&&(can||Y.phone),inst=Y.phone&&!home();h.hidden=!need;if(need)h.innerHTML=`<button class="row" data-sh="${inst?'open':'push'}"><span>${inst?'Додати на початковий екран':'Нагадувати про живіт'}</span><em>${inst?'':'увімкнути'}</em></button><button class="hx" data-sh="nohint" aria-label="Не показувати">×</button>`}
 
 /* ---------- налаштування ---------- */
 const D=$('set'),row=(k,t)=>`<label class="sw"><span>${t}</span><input type="checkbox" role="switch" data-p="${k}"${Y.info()?.prefs?.[k]?' checked':''}></label>`;let more='';

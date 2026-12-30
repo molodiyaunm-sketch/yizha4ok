@@ -2,7 +2,7 @@
    Записи живуть у пам'яті телефона й на сервері. Спершу все міняється тут, тож застосунок відкривається й пише без інтернету,
    а зміни стають у чергу й доходять, щойно з'явиться зв'язок. Без адреси сервера показую вигадане й нікуди нічого не шлю. */
 {
-const API=window.YIZHA_API||'',DEMO=!API,KEY='y4-key',DATA='y4-data',C=['home','log','app'];
+const API=/[?&]pryklad\b/.test(location.search)?'':window.YIZHA_API||'',DEMO=!API,KEY='y4-key',DATA='y4-data',C=['home','log','app'];
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v);return true}catch(e){return false}}};
 const fail=(code,message,retryable)=>Object.assign(new Error(message||code),{code,retryable:!!retryable}),say=(n,d)=>dispatchEvent(new CustomEvent(n,{detail:d}));
 let token=store.get(KEY),open,on=false;const ready=new Promise(z=>{open=z});
