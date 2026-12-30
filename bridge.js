@@ -69,7 +69,8 @@ function wav(parts,n,rate){const all=new Float32Array(n);let o=0;parts.forEach(p
  w(0,'RIFF');v.setUint32(4,36+len*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,len*2,true);
  for(let i=0;i<len;i++){const a=Math.floor(i*k),b=Math.max(a+1,Math.min(n,Math.floor((i+1)*k)));let s=0;for(let j=a;j<b;j++)s+=all[j];v.setInt16(44+i*2,Math.max(-1,Math.min(1,s/(b-a)))*32767,true)}
  const u=new Uint8Array(v.buffer);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
-let ear;window.HOST={use:async n=>{await ready;return n==='db'?db:n==='mcp'?mcp:n==='sample'?(info?.ai?sample:null):n==='eye'?(info?.see?sample:null):n==='dictation'?(ear===undefined?ear=voice():ear):null}};
+/* сторінка меню закладу: лише адреса, яку людина сама вставила */
+let ear;window.HOST={page:url=>call('page',{url},6e4),use:async n=>{await ready;return n==='db'?db:n==='mcp'?mcp:n==='sample'?(info?.ai?sample:null):n==='eye'?(info?.see?sample:null):n==='dictation'?(ear===undefined?ear=voice():ear):null}};
 
 /* ---------- вхід ---------- */
 const about=r=>({vapid:r.vapid,prefs:r.prefs||{},push:!!r.push,ai:r.ai||'',see:r.see||'',hear:!!r.hear,devices:r.devices||1});
