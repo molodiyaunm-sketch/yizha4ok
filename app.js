@@ -854,7 +854,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date
 let sx=null;$('hero').addEventListener('pointerdown',e=>{sx=rec?[e.clientX,e.clientY]:null});addEventListener('pointerup',e=>{if(!sx)return;const x=e.clientX-sx[0],y=e.clientY-sx[1];sx=null;if(rec&&Math.abs(x)>44&&Math.abs(x)>Math.abs(y)*1.4){if(x>0&&!rs)unrec();else flip(x<0?1:-1)}});
 /* спершу екран, яким уже можна користуватись, тоді лінії їжі, наостанок їжачок */
 window.onScan=()=>draw();if(SCAN.egg)draw();
-Hero.old=()=>typeof HERO!=='undefined'?Promise.resolve():new Promise((y,n)=>{const x=document.createElement('script');x.src='hero-data.js?v=6a71f8ba83';x.onload=y;x.onerror=n;document.body.append(x)});const lazy=()=>Hero.start();if(document.readyState==='complete')setTimeout(lazy,60);else addEventListener('load',()=>setTimeout(lazy,60));
+Hero.old=()=>typeof HERO!=='undefined'?Promise.resolve():new Promise((y,n)=>{const x=document.createElement('script');x.src='hero-data.js?v=e10b0f8ad9';x.onload=y;x.onerror=n;document.body.append(x)});const lazy=()=>Hero.start();if(document.readyState==='complete')setTimeout(lazy,60);else addEventListener('load',()=>setTimeout(lazy,60));
 /* нова версія не стирає недописане */
 const hot=window.HOST?.hot;hot?.snapshot?.(()=>({tab,q:$('cq').value,hq:$('hq').value,eq:$('eq').value,bq:$('bq').value,P,O}));
 const start=d=>{if(d?.P&&typeof d.P.txt==='string')P=d.P;if(d?.O&&typeof d.O.t==='string')O=d.O;if(typeof d?.bq==='string')$('bq').value=d.bq;if(typeof d?.q==='string')$('cq').value=d.q;if(typeof d?.hq==='string')$('hq').value=d.hq;if(typeof d?.eq==='string')$('eq').value=d.eq;grow();['hq','eq','bq'].forEach(i=>$(i).dispatchEvent(new Event('input')));show(TABS.includes(d?.tab)?d.tab:'ask')};
