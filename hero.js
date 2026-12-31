@@ -6,7 +6,7 @@ const HM={ // light світло прицілів, fL fR звуження кіл
  think:{light:1.12,fL:.88,fR:.9,aL:1,aR:1,spin:1.5,scan:1,drop:0,dim:.97,br:1.6,br2:1,look:.8},ok:{light:1.3,fL:1,fR:1,aL:1,aR:1,spin:.04,scan:0,drop:0,dim:1.04,br:1.3,br2:1.2,look:.85},
  meh:{light:1,fL:1,fR:.6,aL:1,aR:.56,spin:.04,scan:0,drop:3,dim:.97,br:1.4,br2:1.1,look:.7},no:{light:.55,fL:.9,fR:.9,aL:.86,aR:.86,spin:.02,scan:0,drop:14,dim:.86,br:1.15,br2:1.2,look:.6},
  ask:{light:1.1,fL:.9,fR:1.04,aL:1,aR:1,spin:.06,scan:0,drop:0,dim:1,br:1.4,br2:1.15,look:.9},
- night:{light:.82,fL:.92,fR:.95,aL:.84,aR:.84,spin:.03,scan:0,drop:8,dim:.88,br:1.1,br2:1.5,look:.75},sleep:{light:.2,fL:.8,fR:.8,aL:.34,aR:.34,spin:0,scan:0,drop:26,dim:.72,br:.75,br2:2.3,look:0}};
+ night:{light:.82,fL:.92,fR:.95,aL:.84,aR:.84,spin:.03,scan:0,drop:8,dim:.88,br:1.1,br2:1.5,look:.9},sleep:{light:.2,fL:.8,fR:.8,aL:.34,aR:.34,spin:0,scan:0,drop:26,dim:.72,br:.75,br2:2.3,look:0}};
 const HVS='attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0.,1.);}',HFS=`precision highp float;varying vec2 v;uniform sampler2D B,M,R;uniform vec4 V;uniform float T,br,bs,drop,roll,light,dim,scan,tw,qk,bz,ln,sw,led;uniform vec2 ek;uniform vec2 par,f,ap,ang,oL,oR;
 const vec2 S=vec2(1024.,1536.);
 vec3 m1(vec2 p){vec2 u=clamp(p/S,.003,.997);return texture2D(M,vec2(u.x,u.y*.5)).rgb;}vec3 m2(vec2 p){vec2 u=clamp(p/S,.003,.997);return texture2D(M,vec2(u.x,.5+u.y*.5)).rgb;}
@@ -47,17 +47,17 @@ function soul(rnd=Math.random){const P={},V={},G={};for(const n in HCH){P[n]=G[n
   glance:[5,()=>{const x=sg()*R(.65,1),y=R(-.5,.45);look(0,x,y);const h=R(.7,1.7);if(rnd()<.45)blink(h*.5);home(h+.1);return h+.7}],
   scan2:[4,()=>{const x=sg()*R(.7,1);look(0,x,R(-.3,.3));blink(.75);look(.85,-x*R(.7,1),R(-.35,.3));home(2.1);return 2.7}],
   up:[2,()=>{look(0,R(-.4,.4),-1);at(.25,{qr:1});at(1.3,{qr:0});home(1.5);return 2.1}],
-  blink:[4,()=>{blink();if(rnd()<.4)blink(.27);return .5}],
+  blink:[4,()=>{blink();if(rnd()<.5)blink(.27);at(.1,{hx:R(-.4,.4),hy:R(-.25,.3),ro:R(-.5,.5)});home(1.1);return 1.4}],
   wink:[1,()=>{const l=rnd()<.5?'sl':'sr';at(0,{ro:.5,hx:.2});at(.25,{[l]:.05,lt:.12});at(.62,{[l]:1});at(.9,{lt:0,hx:0,ro:0});return 1.3}],
   sniff:[3,()=>{const x=R(-.6,.6);at(0,{hx:x,gx:x*.6});sniff(.15,3+(rnd()*3|0));home(1.6);return 2}],
   ear:[3,()=>{const s=sg();ear(0,s,1+(rnd()*3|0));if(rnd()<.6){look(.25,s*.9,-.1);home(1.5);return 2}return .8}],
-  focus:[3,()=>{at(0,{fo:.62,ld:1,lt:.14,ln:.5});at(.5,{fo:1.12});at(.8,{fo:.86});at(1.7,{fo:1,ld:0,lt:0,ln:0});return 2.2}],
+  focus:[3,()=>{at(0,{ro:sg()*.5,hy:.25,fo:.62,ld:1,lt:.14,ln:.5});at(.5,{fo:1.12});at(.8,{fo:.86});at(1.7,{fo:1,ld:0,lt:0,ln:0,ro:0,hy:0});return 2.2}],
   lean:[2,()=>{at(0,{ln:1,hy:.15,fo:.85});blink(.9);at(1.2,{ro:sg()*.8});home(2.3);at(2.3,{fo:1});return 3}],
-  quills:[3,()=>{at(0,{bz:1,qr:1});at(.3,{bz:.25});at(1.1,{bz:0});at(1.7,{qr:0});return 2}],
+  quills:[3,()=>{const x=R(-.5,.5);at(0,{bz:1.1,qr:1,gx:x,gy:-.7,hx:x*.6,hy:-.5,el:.4,er:.4});blink(.8);at(1.2,{el:0,er:0});home(1.4);at(.3,{bz:.25});at(1.1,{bz:0});at(1.7,{qr:0});return 2}],
   shake:[1.4,()=>{for(let i=0;i<5;i++)at(i*.12,{sk:(i%2?-1:1)*(.62-i*.09),bz:.7,el:i%2,er:(i+1)%2});at(.62,{sk:0,bz:0,el:0,er:0});blink(.1,.4);return 1.2}],
   tilt:[3,()=>{const s=sg();at(0,{ro:s*1.5,gx:-s*.3,hx:s*.15});blink(.7);home(R(1.3,2));return 2.3}],
   shift:[2,()=>{const s=sg();at(0,{sw:s});at(.2,{hx:-s*.35,gx:-s*.4});home(1.9);return 2.5}],
-  lens:[2,()=>{at(0,{sc:1,ld:1,gx:-.7});at(.55,{gx:.7});at(1.1,{gx:-.2});at(1.5,{sc:0,ld:0,gx:0});return 1.9}]};
+  lens:[2,()=>{at(0,{sc:1,ld:1,gx:-.8,hx:-.45});at(.55,{gx:.8,hx:.45});at(1.1,{gx:-.2});at(1.1,{hx:0});at(1.5,{sc:0,ld:0,gx:0});return 1.9}]};
  /* уві сні теж живий: сопе, веде вухом, розплющує одне око */
  const Z={ear:[3,()=>{ear(0,sg(),1+(rnd()*2|0));return 1.6}],peek:[2,()=>{const l=rnd()<.5?'sl':'sr';at(0,{[l]:2.1,lt:.35});at(.7,{gx:sg()*.8});at(1.7,{[l]:1,lt:0,gx:0});return 2.6}],
   nod:[3,()=>{at(0,{nd:34});at(1.5,{nd:-14,bz:.7});at(1.75,{bz:0});at(2.1,{nd:0});return 3}],nose:[3,()=>{sniff(0,2);return 1.4}],turn:[2,()=>{const s=sg();at(0,{ro:s*1.5,hx:s*.5});at(R(3,5),{ro:0,hx:0});return 5}],dream:[2,()=>{at(0,{qr:1,bz:.35});at(1.4,{qr:0,bz:0});return 2}]};
