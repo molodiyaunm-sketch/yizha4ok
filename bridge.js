@@ -80,6 +80,9 @@ window.YIZHA={demo:DEMO,phone,call,wav,info:()=>info,has:()=>DEMO||!!token,left:
  /* копія на телефоні є: екран одразу, сервер слідом */
  enter:async()=>{if(DEMO){const r=await call('boot');info=about(r);fix(r.state);on=true;open();return info}if(info){on=true;open();share();boot().catch(e=>{if(e.code!=='needs_reauth'){bad++;state();plan(8e3)}});return info}share();return boot()},
  code:()=>net({do:'code'}),login:async(code,name)=>{const r=await net({do:'login',code,name});setToken(r.token);return boot()},
+ 
+ /* ключі сервісу фото: ідуть просто на твій сервер, тут від них лишається тільки «є» чи «немає» */
+ able:see=>{info.see=see||'';save()},
  copy:()=>JSON.stringify({yizha4ok:1,home:S.home,log:S.log,app:S.app}),
  bring:async text=>{let d;try{d=JSON.parse(text)}catch(e){}if(!d||typeof d!=='object'||!(d.home||d.log))throw fail('bad_request','Це не схоже на записи ЇЖА4ОК.');await flush();const r=await call('import',{data:{home:d.home,log:d.log,app:d.app}},9e4);rev=r.rev;fix(r.state);save();tell();return r},
  out:async all=>{if(ops.length)await flush();try{await call(all?'logout_all':'logout')}catch(e){if(all||e.code==='network')throw e}store.set(DATA,null);setToken(null);await share();location.reload()}};
