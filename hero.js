@@ -92,6 +92,8 @@ function soul(rnd=Math.random){const P={},V={},G={};for(const n in HCH){P[n]=G[n
    else if(m==='listen'){at(0,{gy:.9,hy:.55,ln:.45});ear(.1,-1,1);ear(.2,1,1);blink(.5);hold(1.4)}
    else if(o==='listen'){blink();home(.1);hold(.6)}
    else if(m==='ask'){at(0,{ro:1.2,gy:.5,ln:.5});blink(.8);home(2);hold(2.4)}else{home(0);hold(.8)}},
+  /* таймер задзвонив: підстрибує й танцює, навіть якщо дрімав */
+  cheer(){seen=t;gag='';cut();at(0,{xe:0,sl:1,sr:1,nd:-24,bz:1,lt:.35,ln:.6});ear(.05,-1,3);ear(.12,1,3);at(.35,{nd:0,bz:0,ln:0,lt:0});hold(.7+groove(.6,8))},
   /* сцена не завантажилась: ті самі жести кодом */
   lost(n){S.film=null;cut();if(n==='kyvaie'){at(0,{hy:-.25,lt:.2});[.1,.6].forEach(d=>{at(d,{nd:44,hy:.7});at(d+.25,{nd:-12,hy:-.25})});at(1.1,{nd:0,hy:0});hold(1.25+groove(1.2,6))}
    else if(n==='ni'){blink(0,.16);[.15,.5,.85,1.2,1.5].forEach((d,i)=>at(d,{hx:(i%2?-1:1)*(1.8-i*.2),gx:(i%2?-1:1)*.6}));at(1.8,{hx:0,gx:0,nd:14});at(2,{el:.5,er:.5});at(2.7,{nd:0,el:0,er:0});hold(2.9)}

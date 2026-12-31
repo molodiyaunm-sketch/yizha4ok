@@ -79,6 +79,8 @@ async function boot(){if(busy)await busy;const sent=ops.slice(0,200),p=call('boo
 window.YIZHA={demo:DEMO,phone,call,wav,info:()=>info,has:()=>DEMO||!!token,left:()=>ops.length,flush,
  /* копія на телефоні є: екран одразу, сервер слідом */
  enter:async()=>{if(DEMO){const r=await call('boot');info=about(r);fix(r.state);on=true;open();return info}if(info){on=true;open();share();boot().catch(e=>{if(e.code!=='needs_reauth'){bad++;state();plan(8e3)}});return info}share();return boot()},
+ /* сказати серверу й не чекати: працює й тоді, коли екран саме гасне */
+ later:body=>{if(DEMO||!token)return;try{fetch(API,{method:'POST',body:JSON.stringify({...body,t:token}),headers:{'Content-Type':'text/plain;charset=utf-8'},credentials:'omit',referrerPolicy:'no-referrer',keepalive:true}).catch(()=>{})}catch(e){}},
  code:()=>net({do:'code'}),login:async(code,name)=>{const r=await net({do:'login',code,name});setToken(r.token);return boot()},
  
  /* ключі сервісу фото: ідуть просто на твій сервер, тут від них лишається тільки «є» чи «немає» */

@@ -28,7 +28,7 @@ async function subscribe(){const r=reg||await navigator.serviceWorker.ready,key=
  if(s){const k=new Uint8Array(s.options?.applicationServerKey||0);if(k.length!==key.length||k.some((x,i)=>x!==key[i])){await s.unsubscribe();s=null}}
  s=s||await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});await Y.call('push_on',{endpoint:s.endpoint});Y.info().push=true}
 /* дозвіл питаю прямо з дотику: інакше iPhone відмовляє */
-window.Y4_PUSH={need:()=>step==='in'&&!Y.demo&&can&&perm()==='default'&&!Y.phone,on:()=>turnOn().then(()=>{if(!on()){const n=note;openSet();word(n)}})};
+window.Y4_PUSH={is:on,need:()=>step==='in'&&!Y.demo&&can&&perm()==='default'&&!Y.phone,on:()=>turnOn().then(()=>{if(!on()){const n=note;openSet();word(n)}})};
 async function turnOn(){if(Y.demo){note='У прикладі сповіщень немає.';paint();return}
  let p;try{p=await Notification.requestPermission()}catch(e){p='denied'}note=p==='granted'?'Вмикаю…':'Телефон не дозволив. Увімкни сповіщення для ЇЖА4ОК у налаштуваннях телефона.';paint();if(p!=='granted')return;
  try{await subscribe();await Y.call('push_test');note='Увімкнено. Зараз прийде пробне.'}catch(e){note=on()?'Увімкнено, але пробне не пішло.':'Не вийшло ввімкнути. Спробуй ще раз.'}hint();paint()}

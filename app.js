@@ -166,7 +166,7 @@ const stage=(n,pl,why='',x='')=>{n=String(n).replace(/ (з|із|зі|в|у|на|
  $('rest').innerHTML=r;const sb=S.bad?'просив спокою':S.last?.feel&&S.last.at>Date.now()-1728e5&&S.last.feel!=='ok'?'обережно':'спокійний',nb=buys().length,row=(at,t,em='')=>`<button class="row" ${at}><span>${t}</span><em>${esc(em)}</em></button>`;
  $('moreb').innerHTML=row('data-tab="home"','Що лишилось')+row('data-tab="buy"','Купити',nb||'')+row('data-tab="mem"','Живіт',sb)+(noeat('coffee')?'':row('data-sm="coffee"','Кава'))+(M.includes(cur())&&ready?row(`data-was="${cur()}"`,WAS[cur()]):'')+(ready&&S.place==='home'&&pres().length?row('data-prel="1"','Приготувати наперед'):'')+row('data-tab="lev"','Наскільки суворо',['лише безпечне','трохи смачного','вільно'][S.lv]);
  $('gasb').innerHTML=S.place==='dark'?`<button class="row" data-gas="1" role="switch" aria-checked="${S.gas}"><span>Плита газова</span><em>${S.gas?'так':'ні'}</em></button>`:'';
- home();buy();mem();talk();bar();if(key)document.querySelector(`[${key.replace(/" data-id=/,'"][data-id=')}]`)?.focus({preventScroll:true})}
+ home();buy();mem();talk();bar();TMR.offer(rec&&tab==='eat'?TL:[],rec?d.n:'',rec?d.id:'');if(key)document.querySelector(`[${key.replace(/" data-id=/,'"][data-id=')}]`)?.focus({preventScroll:true})}
 /* верх і низ: де я зараз */
 const ml=k=>k==='b'&&S.i===3?'n':k;
 function bar(){const m=sel||cur(),in_=tab!=='ask'||C.t.length>0||lt,T={home:'Що лишилось',buy:'Купити',mem:'Живіт',more:'Решта',lev:'Наскільки суворо'}[tab]||(tab==='eat'?`${MN[m]}<small>${m==='s'?'':span(m)}</small>`:'');
@@ -253,6 +253,7 @@ const amt=e=>{const q=e.foods.filter(x=>x.q);return q.length?q.map(x=>e.foods.le
 /* ---------- ВІКНА Й ПОВІДОМЛЕННЯ ---------- */
 const D=$('dlg'),sheet=(h,x='Закрити')=>{D.classList.toggle('inp',/<(?:textarea|input)/.test(h));D.innerHTML=h+`<button class="x" data-x="1">${x}</button>`;if(!D.open)D.showModal();D.scrollTop=0;hist()};
 let tt=0,back=null,ext=null;const hush=()=>{clearTimeout(tt);$('toast').hidden=true;back=ext=null};
+window.tell=tell;
 function tell(t,plain,undo,extra){back=undo||null;ext=extra?.[1]||null;const[s,x,u]=$('toast').children;s.textContent=t;x.hidden=!extra;x.textContent=extra?.[0]||'';u.hidden=!undo;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(hush,6500)}
 
 /* ---------- ГОЛОС ---------- */
@@ -294,25 +295,28 @@ why: до 5 слів, чому не 0, інакше "". st: "no", якщо лю�
 
 /* ---------- РЕЦЕПТ І ЩО ДОДАТИ ---------- */
 /* на чому готувати: беру зі самих кроків, тож підпис і рецепт не розходяться */
-function tools(d){if(d.home||'ot'.includes(d.w))return'';const t=(RECIPE[d.id]?.s||[]).join(' ');const h=r=>r.test(t),mi=h(/мікрохвильовк/i),pa=h(/сковор/i);return list([h(/духовк/i)&&'духовка',h(/(?<![а-яіїєґ])(?:вари|звари|кипляч|закипить)/i)&&'каструля',mi&&pa?'мікрохвильовка чи сковорідка':mi?'мікрохвильовка':pa&&'сковорідка'].filter(Boolean))}
+/* чого ще треба з кухні, щоб не шукати посеред готування */
+const extras=s=>{const t=(s||[]).join(' ').replace(/без солі/gi,'');return[/(?<![а-яіїєґ])(?:сол[іь]|посоли|підсолен)/i.test(t)&&'сіль',/олі(?:ї|єю)(?![а-яіїєґ])/i.test(t)&&'олія',/фольг/i.test(t)&&'фольга',/пергамент/i.test(t)&&'пергамент'].filter(Boolean).join(', ')};
+function tools(d){if(d.home||'ot'.includes(d.w))return'';const t=(RECIPE[d.id]?.s||[]).join(' ');const h=r=>r.test(t),mi=h(/мікрохвильовк/i),pa=h(/сковор/i);return list([h(/духовк/i)&&'духовка',h(/форм[іуа](?![а-яіїєґ])/i)&&'форма для запікання',h(/окроп/i)&&!h(/термос/i)&&'чайник',h(/(?<![а-яіїєґ])(?:вари|звари|кипляч|закипить)/i)&&'каструля',mi&&pa?'мікрохвильовка чи сковорідка':mi?'мікрохвильовка':pa&&'сковорідка'].filter(Boolean))}
 const KO=Object.fromEntries(Object.entries(KIND).flatMap(([k,l])=>l.split(' ').map(x=>[x,k]))),kind=d=>KO[d.ah?d.ah.id:d.home?d.f[0]:d.id]||(d.home?doc('home',d.f[0])?.rc?.kind||'main':'grain');
 /* до трьох: спершу те, що вдома; «обережно» щонайбільше одне й лише коли повзунок дозволяє */
 function tasty(d){const lv=S.calm?0:S.lv,l=Object.entries(TASTY[kind(d)]).filter(([f])=>!d.f.includes(f)&&!(d.p||[]).includes(f)&&!stop(f,lv)&&soft(f,lv)&&(road()||have(f))).map(([f,t])=>({f,t,h:have(f),r:fd(f).r})),z=l.find(x=>x.r===1&&(x.h||road())),s=l.filter(x=>!x.r);return[...s.slice(0,z?2:3),...(z?[z]:[])]}
 /* рецепт стає на місце страви; для незнайомої страви один раз питаю модель, якщо її ввімкнено */
 const RS={};
-let rs=0;function recipeHtml(d,p,m){const away=road(),R=d.home?null:RECIPE[d.id],f=d.f[0],rc=d.home&&!d.ah?doc('home',f)?.rc:null,s=d.ag||steps(d)||(d.home?WARM[f]||rc?.s:null),T=tasty(d);
+/* TL: тексти з екрана рецепта, з яких беруться таймери */
+let rs=0,TL=[];function recipeHtml(d,p,m){const away=road(),R=d.home?null:RECIPE[d.id],f=d.f[0],rc=d.home&&!d.ah?doc('home',f)?.rc:null,s=d.ag||steps(d)||(d.home?WARM[f]||rc?.s:null),T=tasty(d);
  const np=away?'':R?.np||rc?.np||(d.w==='n'?'Плита не потрібна, готується так само.':d.w==='t'?'Закипʼяти воду чи звари яйця наперед, поки є світло.':'');
  const pre=!d.home&&!away&&AHEAD[d.id],vf=!d.home&&!away&&S.place!=='dark'&&d.w==='s'&&!/мікрохвиль/.test((s||[]).join())?d.f.find(x=>MV[x]):'',mv=vf?MV[vf]:'';
  const st=RS[f],note=st==='wait'?'Складаю рецепт…':st==='fail'?`Рецепта саме цієї страви скласти не вдалося. Загальна порада: ${low(d.how)}`:d.home&&!s?`Рецепта саме цієї страви в мене немає. Загальна порада: ${low(d.how)}`:d.how;
  /* сторінки: що взяти, кроки, смачненьке. Одна на екрані, решта поруч */
- const G=[];if(R&&!away)G.push(`<li class="nd"><h2>Візьми</h2><div class="cel">${d.f.map(x=>`<span><i>${icon(x)}</i><small>${esc(R.n?.[x]||PORT[x]||low(fd(x).n))}</small></span>`).join('')}</div></li>`);else if(rc?.need?.length&&!away)G.push(`<li class="nd"><h2>Візьми</h2><p>${esc(cap(rc.need.join(', ')))}.</p></li>`);
- let vs='';if(s)s.forEach(x=>{const k=stepPic(x,f,vs),t=stepMin(x),a=APN[k];vs=/pan|drybread/.test(k)?'pan':/pot|soup/.test(k)?'pot':/oven|mw/.test(k)?'':vs;G.push(`<li class="st1"><span class="pc">${t?`<b class="mn1">${t}</b>`:''}${scan(k)}${a?`<em>${a}</em>`:''}</span><p>${esc(x)}</p></li>`)});else G.push(`<li class="st1 no"><span class="pc">${dishScan(pf(d).map(keyOf))}</span><p role="status">${esc(note)}</p></li>`);
- if(T.length)G.push(`<li class="ad"><h2>${away?'Попроси додати':'Смачненьке до страви'}</h2><div class="cel">${T.map(x=>`<span><i>${icon(x.f)}</i><b>${esc(cap(fd(x.f).n))}</b><small>${esc(x.t)}${x.r?'. Обережно, зовсім трохи':''}</small></span>`).join('')}</div></li>`);
- rs=Math.max(0,Math.min(rs,G.length-1));const last=rs===G.length-1;
+ const G=[],P=[];if(R&&!away)G.push(`<li class="nd"><h2>Візьми на 1 порцію</h2><div class="cel">${d.f.map(x=>`<span><i>${icon(x)}</i><small>${esc(R.n?.[x]||PORT[x]||low(fd(x).n))}</small></span>`).join('')}</div></li>`);else if(rc?.need?.length&&!away)G.push(`<li class="nd"><h2>Візьми</h2><p>${esc(cap(rc.need.join(', ')))}.</p></li>`);if(G.length)P.push([]);
+ let vs='';if(s)s.forEach(x=>{const k=stepPic(x,f,vs),t=stepMin(x),a=APN[k];vs=/pan|drybread/.test(k)?'pan':/pot|soup/.test(k)?'pot':/oven|mw/.test(k)?'':vs;P.push([[x]]);G.push(`<li class="st1"><span class="pc">${t?`<b class="mn1">${t}</b>`:''}${scan(k)}${a?`<em>${a}</em>`:''}</span><p>${esc(x)}</p></li>`)});else P.push(st==='wait'?[]:[[note]]),G.push(`<li class="st1 no"><span class="pc">${dishScan(pf(d).map(keyOf))}</span><p role="status">${esc(note)}</p></li>`);
+ if(T.length)P.push(T.map(x=>[x.t,cap(fd(x.f).n)])),G.push(`<li class="ad"><h2>${away?'Попроси додати':'Смачненьке до страви'}</h2><div class="cel">${T.map(x=>`<span><i>${icon(x.f)}</i><b>${esc(cap(fd(x.f).n))}</b><small>${esc(x.t)}${x.r?'. Обережно, зовсім трохи':''}</small></span>`).join('')}</div></li>`);
+ rs=Math.max(0,Math.min(rs,G.length-1));const last=rs===G.length-1,dk=np&&!d.ah&&S.place==='dark';TL=away?[]:[...P[rs],...(!rs?[...(mv?[[mv]]:[]),...(dk?[[np]]:[])]:[])];
  const h=`<div class="rcp">${rc&&!WARM[f]?'<p class="sub">Рецепт склала модель</p>':''}<div class="tks" aria-hidden="true">${G.map((_,i)=>`<i class="${i<rs?'was':i===rs?'on':''}"></i>`).join('')}</div><ol class="stp" aria-label="Крок ${rs+1} із ${G.length}">${G.map((x,i)=>i===rs?x:x.replace('<li','<li hidden')).join('')}</ol></div>`;
  const eatB=m==='n'?'':`<button class="go" data-eat="${m}">З’їв</button>`;
  /* що потрібно, видно на початку, решта на останньому кроці */
- const first=!rs?`${tools(d)?`<p class="np"><b>Потрібно.</b> ${esc(cap(tools(d)))}.</p>`:''}${mv?`<p class="np"><b>У мікрохвильовці.</b> ${esc(mv)}</p>`:''}${np&&!d.ah&&S.place==='dark'?`<p class="np"><b>Без світла.</b> ${esc(np)}</p>`:''}`:'',end=last?`${pre?`<button class="alt wide" data-pre="${d.id}">Готую наперед</button>`:''}${m==='d'||hour()>=17&&m!=='n'?'<p class="sub">Після їжі не лягай 2–3 години.</p>':''}`:'';
+ const first=!rs?`${tools(d)?`<p class="np"><b>Потрібно.</b> ${esc(cap([tools(d),extras(s)].filter(Boolean).join(', ')))}.</p>`:''}${mv?`<p class="np"><b>У мікрохвильовці.</b> ${esc(mv)}</p>`:''}${dk?`<p class="np"><b>Без світла.</b> ${esc(np)}</p>`:''}`:'',end=last?`${pre?`<button class="alt wide" data-pre="${d.id}">Готую наперед</button>`:''}${m==='d'||hour()>=17&&m!=='n'?'<p class="sub">Після їжі не лягай 2–3 години.</p>':''}`:'';
  return{h,k:`<div class="bt">${last?eatB:`<button class="go" data-st="1">${rs===G.length-2&&T.length?'Що додати':'Далі'}</button>`}${rs?`<button class="alt" data-st="-1">Назад</button>`:''}</div>${first}${end}`}}
 const flip=n=>{const o=rs;rs=Math.max(0,rs+n);draw();if(rs!==o)$('hero').querySelector('.stp')?.classList.add(n>0?'fw':'bw')};
 function recipe(m){const d=S.pick[m]?.d;if(!d)return;rec=sel=m;rs=0;const f=d.f[0];if(d.home&&!d.ah&&!WARM[f]&&!doc('home',f)?.rc&&ask&&RS[f]!=='wait'){RS[f]='wait';write(f,d)}else if(!ask&&RS[f]!=='wait')delete RS[f];
@@ -854,7 +858,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date
 let sx=null;$('hero').addEventListener('pointerdown',e=>{sx=rec?[e.clientX,e.clientY]:null});addEventListener('pointerup',e=>{if(!sx)return;const x=e.clientX-sx[0],y=e.clientY-sx[1];sx=null;if(rec&&Math.abs(x)>44&&Math.abs(x)>Math.abs(y)*1.4){if(x>0&&!rs)unrec();else flip(x<0?1:-1)}});
 /* спершу екран, яким уже можна користуватись, тоді лінії їжі, наостанок їжачок */
 window.onScan=()=>draw();if(SCAN.egg)draw();
-Hero.old=()=>typeof HERO!=='undefined'?Promise.resolve():new Promise((y,n)=>{const x=document.createElement('script');x.src='hero-data.js?v=e10b0f8ad9';x.onload=y;x.onerror=n;document.body.append(x)});const lazy=()=>Hero.start();if(document.readyState==='complete')setTimeout(lazy,60);else addEventListener('load',()=>setTimeout(lazy,60));
+Hero.old=()=>typeof HERO!=='undefined'?Promise.resolve():new Promise((y,n)=>{const x=document.createElement('script');x.src='hero-data.js?v=d780d28e97';x.onload=y;x.onerror=n;document.body.append(x)});const lazy=()=>Hero.start();if(document.readyState==='complete')setTimeout(lazy,60);else addEventListener('load',()=>setTimeout(lazy,60));
 /* нова версія не стирає недописане */
 const hot=window.HOST?.hot;hot?.snapshot?.(()=>({tab,q:$('cq').value,hq:$('hq').value,eq:$('eq').value,bq:$('bq').value,P,O}));
 const start=d=>{if(d?.P&&typeof d.P.txt==='string')P=d.P;if(d?.O&&typeof d.O.t==='string')O=d.O;if(typeof d?.bq==='string')$('bq').value=d.bq;if(typeof d?.q==='string')$('cq').value=d.q;if(typeof d?.hq==='string')$('hq').value=d.hq;if(typeof d?.eq==='string')$('eq').value=d.eq;grow();['hq','eq','bq'].forEach(i=>$(i).dispatchEvent(new Event('input')));show(TABS.includes(d?.tab)?d.tab:'ask')};
