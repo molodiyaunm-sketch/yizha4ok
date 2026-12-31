@@ -73,7 +73,7 @@ function wav(parts,n,rate){const all=new Float32Array(n);let o=0;parts.forEach(p
 let ear;window.HOST={page:url=>call('page',{url},6e4),use:async n=>{await ready;return n==='db'?db:n==='mcp'?mcp:n==='sample'?(info?.ai?sample:null):n==='eye'?(info?.see?sample:null):n==='dictation'?(ear===undefined?ear=voice():ear):null}};
 
 /* ---------- вхід ---------- */
-const about=r=>({vapid:r.vapid,prefs:r.prefs||{},push:!!r.push,ai:r.ai||'',see:r.see||'',hear:!!r.hear,devices:r.devices||1});
+const about=r=>({vapid:r.vapid,prefs:r.prefs||{},push:!!r.push,ai:r.ai||'',see:r.see||'',hear:!!r.hear,timers:!!r.timers,devices:r.devices||1});
 async function boot(){if(busy)await busy;const sent=ops.slice(0,200),p=call('boot',{ops:sent,rev});busy=p.then(()=>{},()=>{}).then(()=>{busy=null});const r=await p,was=info;info=about(r);take(r,sent);on=true;open();if(ops.length)plan(400);
  if(was&&(!!was.ai!==!!info.ai||!!was.see!==!!info.see||was.hear!==info.hear))say('y4-able');return info}
 window.YIZHA={demo:DEMO,phone,call,wav,info:()=>info,has:()=>DEMO||!!token,left:()=>ops.length,flush,

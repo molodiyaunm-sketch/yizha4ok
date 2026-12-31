@@ -30,7 +30,7 @@ const save=()=>{try{L.length?localStorage.setItem(KEY,JSON.stringify(L)):localSt
 const left=t=>t.end?t.end-now():t.left,run=t=>!!t.end&&!t.done,mm=ms=>{const s=Math.max(0,Math.ceil(ms/1000)),h=s/3600|0,m=(s/60|0)%60,p=x=>String(x).padStart(2,'0');return h?`${h}:${p(m)}:${p(s%60)}`:`${m}:${p(s%60)}`},say=s=>{const h=s/3600|0,m=(s%3600)/60|0,x=s%60;return[h&&`${h} год`,m&&`${m} хв`,x&&`${x} с`].filter(Boolean).join(' ')};
 const IC={play:'<path d="M7 4l13 8-13 8z" fill="currentColor" stroke="none"/>',pause:'<path d="M8 5v14M16 5v14"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>'},ic=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
 function paint(){const B=$('tmr');if(!B)return;const off=O.filter(o=>!L.some(t=>t.k===o.k)),f=document.activeElement,fk=B.contains(f)?[f.dataset.tm,f.dataset.i]:null;
- B.innerHTML=L.map(t=>`<div class="tr${t.done?' end':t.end?'':' off'}"><span class="tl"><b>${t.done?'Готово: '+esc(t.n.charAt(0).toLowerCase()+t.n.slice(1)):esc(t.n)}</b>${t.w?`<small>${esc(t.w)}</small>`:''}</span>${t.done?'':`<time data-t="${t.id}">${mm(left(t))}</time>`}<button data-tm="add" data-i="${t.id}" aria-label="Додати хвилину: ${esc(t.n)}">+1</button>${t.done?'':`<button data-tm="hold" data-i="${t.id}" aria-label="${t.end?'Пауза':'Далі'}: ${esc(t.n)}">${ic(t.end?'pause':'play')}</button>`}<button data-tm="del" data-i="${t.id}" aria-label="${t.done?'Закрити':'Скинути'}: ${esc(t.n)}">${ic('x')}</button></div>`).join('')
+ B.innerHTML=L.map(t=>`<div class="tr${t.done?' end':t.end?'':' off'}"><span class="tl"><b>${t.done?'Час вийшов':esc(t.n)}</b><small>${esc(t.done?t.n+(t.w?', '+t.w.charAt(0).toLowerCase()+t.w.slice(1):''):t.w||'')}</small></span>${t.done?'':`<time data-t="${t.id}">${mm(left(t))}</time>`}<button data-tm="add" data-i="${t.id}" aria-label="Додати хвилину: ${esc(t.n)}">+1</button>${t.done?'':`<button data-tm="hold" data-i="${t.id}" aria-label="${t.end?'Пауза':'Далі'}: ${esc(t.n)}">${ic(t.end?'pause':'play')}</button>`}<button data-tm="del" data-i="${t.id}" aria-label="${t.done?'Закрити':'Скинути'}: ${esc(t.n)}">${ic('x')}</button></div>`).join('')
   +off.map((o,i)=>`<button class="to" data-tm="go" data-i="${O.indexOf(o)}" aria-label="Таймер ${say(o.s)}: ${esc(o.n)}">${ic('play')}<b>${esc(o.n)}</b><time>${mm(o.s*1000)}</time></button>`).join('');
  B.hidden=!B.innerHTML;B.classList.toggle('no',!L.length);if(fk)B.querySelector(`[data-tm="${fk[0]}"][data-i="${fk[1]}"]`)?.focus({preventScroll:true});fit();tick()}
 /* смуга не закриває ні кнопок, ні поля: екран над нею стає на стільки ж нижчим */
@@ -47,14 +47,15 @@ function ring(){stop();ringOn=1;wake();let n=0;const f=()=>{beep();try{navigator
 /* дзвінок замовкає від будь-якого дотику */
 function stop(){clearTimeout(rt);ringOn=0;try{navigator.vibrate?.(0)}catch(e){}}
 /* ---------- екран і сервер ---------- */
-let wl=null;const pushOn=()=>!!window.Y4_PUSH?.is?.();
+let wl=null;/* старіший скрипт будити не вміє: тоді просто не гашу екран */
+const can=()=>!!window.YIZHA?.info?.()?.timers,pushOn=()=>can()&&!!window.Y4_PUSH?.is?.();
 async function lock(){const need=!document.hidden&&L.some(t=>run(t)&&left(t)<45*6e4)&&(!pushOn()||document.body.classList.contains('rec'));if(!need){const w=wl;wl=null;w?.release?.().catch?.(()=>{});return}if(wl)return;try{const w=await navigator.wakeLock.request('screen');wl=w;w.addEventListener('release',()=>{if(wl===w)wl=null})}catch(e){}}
 let sent=false;function hand(){const a=document.hidden&&pushOn()?L.filter(run).map(t=>({id:t.id,t:t.end})):[];if(!a.length&&!sent)return;sent=!!a.length;window.YIZHA?.later?.({do:'timers',list:a})}
 document.addEventListener('visibilitychange',()=>{hand();if(document.hidden){tick();return}const r=ringOn;check();paint();lock();const t=L.filter(x=>x.done).map(x=>now()-x.end);if(r&&t.length&&Math.min(...t)<12e4)ring();else if(r)ringOn=0;navigator.serviceWorker?.ready?.then(g=>g.getNotifications?.({tag:'y4-t'})).then(l=>l?.forEach(x=>x.close()),()=>{})});
 /* ---------- дотики ---------- */
 const id=()=>now().toString(36)+Math.random().toString(36).slice(2,6);
 function go(o){L.push({id:id(),k:o.k,n:o.n,w:o.w||'',d:o.s*1000,end:now()+o.s*1000});wake();save();paint();lock();
- if(!told&&window.Y4_PUSH?.need?.()){told=1;try{if(localStorage.getItem('y4-th'))return;localStorage.setItem('y4-th','1')}catch(e){}window.tell?.('Увімкни сповіщення, щоб почути таймер із погаслим екраном.',false,null,['Увімкнути',()=>window.Y4_PUSH.on()])}}
+ if(!told&&can()&&window.Y4_PUSH?.need?.()){told=1;try{if(localStorage.getItem('y4-th'))return;localStorage.setItem('y4-th','1')}catch(e){}window.tell?.('Увімкни сповіщення, щоб почути таймер із погаслим екраном.',false,null,['Увімкнути',()=>window.Y4_PUSH.on()])}}
 document.addEventListener('pointerdown',()=>{if(ringOn)stop()},{capture:true,passive:true});
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-tm]');if(!b)return;const a=b.dataset.tm;if(a==='go'){const o=O[+b.dataset.i];if(o)go(o);return}const t=L.find(x=>x.id===b.dataset.i);if(!t)return;wake();
  if(a==='add'){if(t.done){delete t.done;t.end=now()+6e4}else if(t.end)t.end+=6e4;else t.left+=6e4}
