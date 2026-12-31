@@ -143,7 +143,7 @@ function heroGL(gl,img,rnd,kino,films={}){const sh=(t,s)=>{const o=gl.createShad
 /* на сторінці: одне полотно, переїжджає туди, де їжачок зараз видимий */
 const HV={full:[34,30,956,1434],gog:[30,474,964,340],face:[70,300,890,640]};
 /* вигляд у координатах картинки: високий екран показує й комір, вузька смужка окуляри й ніс */
-const kinoView=a=>{const w=1030,h=w*a;return[14,Math.min(660,Math.max(500,640-(h-620)*.21))-h/2,w,h]},KP=[-43.4,-200.5,1149.2],KV='0408ad0c';
+const kinoView=a=>{const k=Math.min(1,Math.max(0,(1-a)/.45)),w=1030+k*110,h=w*a;return[14-k*55,Math.min(690,Math.max(500,672-(h-500)*.23))-h/2,w,h]},KP=[-43.4,-200.5,1149.2],KV='0408ad0c';
 /* сцени: тягну файл цілим і тримаю в пам'яті, тож вони грають без звуку й без пауз на завантаження */
 const kinoFilm=n=>{const v=document.createElement('video');v.muted=v.defaultMuted=v.playsInline=true;v.setAttribute('muted','');v.setAttribute('playsinline','');v.preload='auto';v.disableRemotePlayback=true;let last=-1,on=false;const f={v,bad:false,
  load:()=>fetch(`kino/${n}.mp4?k=${KV}`).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>new Promise((y,no)=>{v.oncanplaythrough=()=>y();v.onerror=no;setTimeout(no,15000);v.src=URL.createObjectURL(b);v.load()})),
