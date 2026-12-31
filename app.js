@@ -573,7 +573,7 @@ function mind(){const T=C.t.at(-1);if(!T)return'listen';if(T.w)return'think';if(
  return c?.k==='ask'?['no','meh','ok'][c.v]:c?.k==='log'?c.done?'ok':'listen':c?.k==='feel'&&c.on?c.t.endsWith('легко.')?'ok':'no':'hi'}
 /* їжачок завжди той самий: змінюю лише настрій */
 function yak(){const m=mind(),tk=tab==='ask'&&C.t.length>0;document.body.classList.toggle('sosn',!m&&tk);$('yak').dataset.m=tk?m:'';
- Hero.mood(document.activeElement===$('cq')?'listen':tk&&m?m:night()?'sleep':S.askUp?'ask':'hi');if(Hero.on&&(Hero.box!==Hero.spot()||Hero.h!==$('hog').clientHeight))Hero.place()}
+ Hero.mood(document.activeElement===$('cq')?'listen':tk&&m?m:night()?'night':S.askUp?'ask':'hi');if(Hero.on&&(Hero.box!==Hero.spot()||Hero.h!==$('hog').clientHeight))Hero.place()}
 /* ---------- МЕНЮ ЗАКЛАДУ ----------
    Посилання чи текст меню: спершу дві-три найкращі страви, решта за «Ще страви». Вердикт рахують ті самі правила й твої відповіді. */
 const ZAP=/(?:зі?|із) смажен\S* цибул\S*|смажен\S* цибул\S*|цибулев\S* засмаж\S*|зажарк\S*|засмаж\S*/i;
@@ -854,7 +854,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date
 let sx=null;$('hero').addEventListener('pointerdown',e=>{sx=rec?[e.clientX,e.clientY]:null});addEventListener('pointerup',e=>{if(!sx)return;const x=e.clientX-sx[0],y=e.clientY-sx[1];sx=null;if(rec&&Math.abs(x)>44&&Math.abs(x)>Math.abs(y)*1.4){if(x>0&&!rs)unrec();else flip(x<0?1:-1)}});
 /* спершу екран, яким уже можна користуватись, тоді лінії їжі, наостанок їжачок */
 window.onScan=()=>draw();if(SCAN.egg)draw();
-const lazy=()=>{if(typeof HERO!=='undefined'){Hero.start();return}const x=document.createElement('script');x.src='hero-data.js?v=3c02783c9d';x.onload=()=>Hero.start();document.body.append(x)};if(document.readyState==='complete')setTimeout(lazy,60);else addEventListener('load',()=>setTimeout(lazy,60));
+const lazy=()=>{if(typeof HERO!=='undefined'){Hero.start();return}const x=document.createElement('script');x.src='hero-data.js?v=bee784623a';x.onload=()=>Hero.start();document.body.append(x)};if(document.readyState==='complete')setTimeout(lazy,60);else addEventListener('load',()=>setTimeout(lazy,60));
 /* нова версія не стирає недописане */
 const hot=window.HOST?.hot;hot?.snapshot?.(()=>({tab,q:$('cq').value,hq:$('hq').value,eq:$('eq').value,bq:$('bq').value,P,O}));
 const start=d=>{if(d?.P&&typeof d.P.txt==='string')P=d.P;if(d?.O&&typeof d.O.t==='string')O=d.O;if(typeof d?.bq==='string')$('bq').value=d.bq;if(typeof d?.q==='string')$('cq').value=d.q;if(typeof d?.hq==='string')$('hq').value=d.hq;if(typeof d?.eq==='string')$('eq').value=d.eq;grow();['hq','eq','bq'].forEach(i=>$(i).dispatchEvent(new Event('input')));show(TABS.includes(d?.tab)?d.tab:'ask')};
